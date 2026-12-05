@@ -1,0 +1,10 @@
+{
+  "name": "Android 17 Easter Egg · Cinnamon Bun",
+  "description": "Static Web port of the AOSP Android 17 Easter Egg: 17-star Heptadecagram constellation puzzle, Planet 17 warp launch, and the Landroid space exploration simulator.",
+  "entry": "index.html",
+  "aosp": {
+    "version": "Android 17 / API 37 / Cinnamon Bun",
+    "source": "AOSP frameworks/base · packages/EasterEgg + core/java/com/android/internal/app/PlatLogoActivity.java"
+  },
+  "capabilities": []
+}

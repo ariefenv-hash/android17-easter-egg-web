@@ -1,0 +1,162 @@
+{
+  "generatedBy": "npm run verify:static",
+  "checks": [
+    {
+      "name": "package.name 已脱离 react-example",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "无 Gemini / Express / dotenv / motion 模板依赖",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "无冲突显式 esbuild 依赖",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "无全量图标库依赖，改用内联 SVG",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "metadata 无 SERVER_SIDE_GEMINI 能力",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": ".env.example 无 API key 模板",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "vite.config 无 AI Studio 插件/开关",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "vite.config 为 ESM 且支持 Pages 子路径",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "index.html 无 Google Fonts 外链",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "PlatLogo 常量全量命中",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Space 按下开始 / 抬起停止 warp",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Logo 长按使用 pointer capture",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "星图完成释放 pointer capture",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "星点震动调用有 navigator 保护",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "三阶段 App 路由齐全",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "阶段回写不重置 warp hold",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "onExitDream 使用稳定回调",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "About Phone 三连击解锁",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "About Phone 无 android17-qpr2 未核验声明",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "静音使用 masterGain 统一控制",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "warp 音频链释放全部节点",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Universe 常量全量命中",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "dailySeed 使用零基月份",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "designation 前缀为 17 而非 API 37",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "STAR_POINTS = 37 (API 37)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Dream 退出会交回手动控制",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "无 Exact port 过度声明",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "13 张 Namer 字符串表齐全",
+      "pass": true,
+      "detail": "{\"PLANET_DESCRIPTORS\":32,\"LIFE_DESCRIPTORS\":50,\"ANY_DESCRIPTORS\":86,\"CONSTELLATIONS\":50,\"CONSTELLATIONS_RARE\":22,\"STAR_SUFFIXES\":36,\"STAR_SUFFIXES_RARE\":12,\"PLANET_TYPES\":20,\"ATMO_DESCRIPTORS\":27,\"FAUNA_GENERIC_PLURALS\":10,\"FLORA_GENERIC_PLURALS\":12,\"ATMO_GENERIC_PLURALS\":5,\"ACTIVITIES\":31}"
+    },
+    {
+      "name": "PLATLOGO_PATHS = 95",
+      "pass": true,
+      "detail": "95"
+    },
+    {
+      "name": "PLANET_TEXTURES = 10",
+      "pass": true,
+      "detail": "10"
+    },
+    {
+      "name": "SVG path 数据无空 d",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "passed": 31,
+  "total": 31
+}

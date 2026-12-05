@@ -1,0 +1,60 @@
+# Android 17 Easter Egg · Cinnamon Bun (Web)
+
+A static, dependency-light Web port of the Android 17 Easter Egg:
+
+1. **17 Stars** — connect the 17 diamond stars in any order and return to the highlighted first star to close the loop.
+2. **Planet 17** — the Cinnamon Bun swirl logo appears; hold it (or hold <kbd>Space</kbd>) for 6 seconds to engage warp.
+3. **Landroid** — fly the spacecraft, discover planets, toggle `AUTO`, `DYN ZOOM`, seed modes (`Daily / Evergreen / Fixed 5038`), or enter the `Dream` screensaver.
+
+The simulator is an AOSP-faithful port of `frameworks/base/packages/EasterEgg` (`Universe.kt`, `Physics.kt`, `Autopilot.kt`, `Namer.kt`, `VisibleUniverse.kt`) and `PlatLogoActivity.java`. See [docs/AOSP_VERIFICATION.md](docs/AOSP_VERIFICATION.md) for the full source-by-source audit, fixes, and known limitations.
+
+## Quick start
+
+```bash
+npm install
+npm run dev          # http://localhost:3000
+npm run lint         # tsc --noEmit
+npm run verify:static
+npm run build        # dist/
+npm run preview
+```
+
+No API keys, server, or environment variables are required. Everything runs in the browser (Canvas 2D + Web Audio + vibration API). Fonts use system fallbacks; there are no external network requests.
+
+### GitHub Pages / sub-path deploy
+
+```bash
+VITE_BASE_PATH=/<repo-name>/ npm run build
+```
+
+## Controls
+
+| Where | Input |
+| --- | --- |
+| About Phone dialog | tap **Android version** 3 times quickly (500 ms window) |
+| Star puzzle | drag across all 17 stars, then back to the green first star |
+| Planet 17 | pointer hold, or hold <kbd>Space</kbd> (5 s warp + 1 s hold) |
+| Landroid | drag anywhere / <kbd>WASD</kbd> + <kbd>Space</kbd> / wheel to zoom |
+| Shortcuts | <kbd>P</kbd> autopilot, <kbd>Z</kbd> dynamic zoom, <kbd>Esc</kbd> exits Dream |
+| Header | jump between stages, open About Phone, mute audio |
+
+## Layout
+
+```
+src/
+  App.tsx                     three-stage router
+  components/PlatLogoStage.tsx star puzzle + Starfield + warp
+  components/LandroidStage.tsx simulation loop, HUD, flight stick
+  components/AboutPhoneModal.tsx Settings unlock simulator
+  engine/                     math, universe physics, autopilot, namer, renderer
+  data/                       platlogo paths, Landroid strings, SVG assets
+  audio/soundEngine.ts        Web Audio feedback
+docs/AOSP_VERIFICATION.md     full audit
+scripts/verify-static.mjs     static assertions
+```
+
+## Notes
+
+- This is a study/port, not an official Google product. AOSP-derived assets and string tables belong to their respective copyright holders (Apache-2.0).
+- `STAR_POINTS = 37` reflects Android 17's API level; the system designation prefix uses the release number `17`.
+- Audio is synthesized in the browser; vibration is best-effort and device-dependent.
