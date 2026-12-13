@@ -1,4 +1,4 @@
-// Extracted directly from AOSP android17-qpr2-release: packages/EasterEgg/src/com/android/egg/landroid/Assets.kt
+// Extracted directly from AOSP android-17.0.0_r1: packages/EasterEgg/src/com/android/egg/landroid/Assets.kt
 export const SPACESHIP_PATH = "M11.853 0 C11.853 -4.418 8.374 -8 4.083 -8 L-5.5 -8 C-6.328 -8 -7 -7.328 -7 -6.5 C-7 -5.672 -6.328 -5 -5.5 -5 L-2.917 -5 C-1.26 -5 0.083 -3.657 0.083 -2 L0.083 2 C0.083 3.657 -1.26 5 -2.917 5 L-5.5 5 C-6.328 5 -7 5.672 -7 6.5 C-7 7.328 -6.328 8 -5.5 8 L4.083 8 C8.374 8 11.853 4.418 11.853 0 Z";
 
 export const SPACESHIP_LEGS_PATH = "M-7 -6.5 l-3.5 0 l-1 -2 l 0 4 l 1 -2 Z M-7 6.5 l-3.5 0 l-1 -2 l 0 4 l 1 -2 Z";

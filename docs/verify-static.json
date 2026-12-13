@@ -22,12 +22,12 @@
       "detail": ""
     },
     {
-      "name": "metadata 无 SERVER_SIDE_GEMINI 能力",
+      "name": "metadata.json / .env.example 已排除",
       "pass": true,
       "detail": ""
     },
     {
-      "name": ".env.example 无 API key 模板",
+      "name": ".gitignore 无模板白名单",
       "pass": true,
       "detail": ""
     },

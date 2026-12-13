@@ -6,6 +6,8 @@ A static, dependency-light Web port of the Android 17 Easter Egg:
 2. **Planet 17** — the Cinnamon Bun swirl logo appears; hold it (or hold <kbd>Space</kbd>) for 6 seconds to engage warp.
 3. **Landroid** — fly the spacecraft, discover planets, toggle `AUTO`, `DYN ZOOM`, seed modes (`Daily / Evergreen / Fixed 5038`), or enter the `Dream` screensaver.
 
+Baseline: **AOSP `android-17.0.0_r1`** (`94b4c163`). The 41-file official Easter Egg source is archived under `aosp17/easter_egg_source/` in `md3e-aosp-sources`; official Web documentation and Web motion curves are reference only. LineageOS `lineage-24.0` is used as byte-identical cross-check.
+
 The simulator is an AOSP-faithful port of `frameworks/base/packages/EasterEgg` (`Universe.kt`, `Physics.kt`, `Autopilot.kt`, `Namer.kt`, `VisibleUniverse.kt`) and `PlatLogoActivity.java`. See [docs/AOSP_VERIFICATION.md](docs/AOSP_VERIFICATION.md) for the full source-by-source audit, fixes, and known limitations.
 
 ## Quick start
@@ -58,3 +60,5 @@ scripts/verify-static.mjs     static assertions
 - This is a study/port, not an official Google product. AOSP-derived assets and string tables belong to their respective copyright holders (Apache-2.0).
 - `STAR_POINTS = 37` reflects Android 17's API level; the system designation prefix uses the release number `17`.
 - Audio is synthesized in the browser; vibration is best-effort and device-dependent.
+- AI Studio template files (`.env.example`, `metadata.json`, `bun.lock`) are excluded; `npm run verify:static` asserts their absence.
+- Web-layer extensions (audio synthesis, stage-jump header, seed loop, star state colors) are labeled in `docs/AOSP_VERIFICATION.md` §5.2.

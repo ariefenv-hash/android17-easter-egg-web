@@ -10,8 +10,6 @@ const ok = (name, pass, detail = '') => {
 };
 
 const pkg = read('package.json');
-const metadata = read('metadata.json');
-const env = read('.env.example');
 const viteConfig = read('vite.config.ts');
 const html = read('index.html');
 const app = read('src/App.tsx');
@@ -32,8 +30,10 @@ ok('无 Gemini / Express / dotenv / motion 模板依赖',
 ok('无冲突显式 esbuild 依赖', !pkg.includes('"esbuild"'));
 ok('无全量图标库依赖，改用内联 SVG',
   !pkg.includes('lucide-react') && fs.existsSync(path.join(root, 'src/components/Icons.tsx')));
-ok('metadata 无 SERVER_SIDE_GEMINI 能力', !metadata.includes('MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API'));
-ok('.env.example 无 API key 模板', !env.includes('GEMINI_API_KEY') && !env.includes('MY_APP_URL'));
+ok('metadata.json / .env.example 已排除',
+  !fs.existsSync(path.join(root, 'metadata.json')) &&
+  !fs.existsSync(path.join(root, '.env.example')));
+ok('.gitignore 无模板白名单', !read('.gitignore').includes('!.env.example'));
 ok('vite.config 无 AI Studio 插件/开关',
   !viteConfig.includes('DISABLE_HMR') && !viteConfig.includes('copy-unbundled-src-assets'));
 ok('vite.config 为 ESM 且支持 Pages 子路径',

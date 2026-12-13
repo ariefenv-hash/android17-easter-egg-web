@@ -1,4 +1,4 @@
-// Extracted directly from AOSP android17-qpr2-release: core/res/res/drawable-nodpi/platlogo.xml
+// Extracted directly from AOSP android-17.0.0_r1: core/res/res/drawable-nodpi/platlogo.xml
 export interface PlatLogoPath {
   name: string;
   group: string;
