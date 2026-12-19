@@ -87,9 +87,9 @@
 
 ### 5.2 真实的 Web 层扩展（非移植，显式标注）
 
-- `soundEngine.ts`：Web Audio 合成（D4 半音阶逐点升调、65/48Hz warp 振荡、五音完成音、220Hz 起飞音）；AOSP 用系统音效/触觉。
-- `App.tsx` 右上角 6 按钮阶段跳转条、`jumpToStage` / `stageResetKey`；`SEED` 循环按钮、`WARP NEW`。
-- `AboutPhoneModal.tsx`、`Icons.tsx` 7 个内联 SVG。
+- `App.tsx` 右上角 5 按钮阶段跳转条、`jumpToStage` / `stageResetKey`；`SEED` 循环按钮、`WARP NEW`。
+- `data/i18n.ts` + `[data-lang-toggle]`：**唯一保留的 Web 层偏离**，界面标识 EN / 中切换；默认 `en` 逐字等于原版全英文，`zh` 只换 UI 标识/提示，正文数据表、星系名、遥测行、物理常量与矢量资产全部不动。
+- `Icons.tsx` 3 个内联 SVG（原 7 个中的音频/手机/关闭图标随对应 Web 层一起删除）。
 - 星点状态层：`#61DD82` 绿起点 / `#E08DE9` 已访问、半径 `max(4.5,size*0.011)` 与 `×1.2/×1.45`（真源 `mDotRadius = 4*mDp`、白点）。
 - `distToSegmentSq` 扫掠命中检测。
 
@@ -98,7 +98,47 @@
 - 二次贝塞尔替代 `PathEffect.cornerPathEffect(200f)`。
 - 连续路径替代 `drawPoints(PointMode.Lines)`（`SIMPLE_TRACK_DRAWING=true`）。
 - 星空 warp 的 `Float32Array` 尾迹切片为 Canvas 2D 等价重写，数值同源。
+- **视口裁剪 / 大圆切线近似**（第 7 节）：`circleMayBeVisible` / `discIntersectsView` / `discCoversView` 只剔除确定不可见者；屏幕半径 > 4096px 的圆在视口内用一段切线代替（曲率误差 < 1px 级）。AOSP 由 GPU 硬件裁剪，Canvas 2D 若不裁剪会为半径 10⁶px 的圆生成完整路径。
+- warp 星点：每 plane 的 32 个 `fillRect` 合并为一次 `rect()+fill()`；HDR 白色覆盖由独立合成层 `opacity` 承载，替代每帧全屏 alpha `fillRect`。光栅结果等价。
 
 ## 6. 自动核对
 
-`npm run verify:static` 对模板排除（含「两文件已排除」「`.gitignore` 无白名单」）、PlatLogo 常量、17 星、三连击、Universe 常量、字符串表条数、95 条 Logo path、10 张纹理、修复项做 **31 项静态断言**，结果写入 `docs/verify-static.json`。`npm run lint` 执行 `tsc --noEmit`，`npm run build` 执行 Vite 生产构建。
+`npm run verify:static` 对模板排除、PlatLogo 常量、Universe 常量全量、13 张字符串表、95 条 Logo path、10 张纹理，以及「无 Web Audio / 无 About Phone 模拟器 / 中文仅作用于标识 / 视口裁剪」做 **38 项静态断言**，结果写入 `docs/verify-static.json`。`npm run verify:runtime` 用真 Chrome + Playwright 做 **16 项运行时断言**（音频构造数、语言切换与持久化、帧时分布、超大圆计数、外链与 pageerror），结果写入 `docs/verify-runtime.json`。`npm run lint` 执行 `tsc --noEmit`，`npm run build` 执行 Vite 生产构建。
+
+
+## 7. 回归移植标准与掉帧修复（2026-12-20）
+
+### 7.1 为什么网页端比原版吃力：取证
+
+真 Chrome 153 + Playwright，1280×800 / DPR 1，注入 rAF 采样器与 `CanvasRenderingContext2D.prototype.arc` 计数，五个场景各采 2.5–6 s：
+
+| 场景 | 修复前 p50 / p95 | 修复前 >32ms | 修复后 p50 / p95 | 修复后 >32ms |
+| --- | --- | --- | --- | --- |
+| 十七星谜题 | 16.7 / 16.7 | 0 | 16.7 / 16.7 | 0 |
+| warp 星场 | 16.7 / 33.4 | 50 / 308 | 16.7 / 16.8 | 0 / 298（多次复跑 0~68，见留口） |
+| Landroid 常规 | 16.7 / 16.7 | 0 | 16.7 / 16.7 | 0 |
+| AUTO + 动态缩放（着陆） | 16.7 / 16.8 | 0 | 16.7 / 16.7 | 0 |
+| **高 zoom 近景（穿太阳 / 着陆特写）** | **83.3 / 83.4** | **197 / 198** | **16.7 / 16.8** | **0 / 148** |
+
+CPU profile 显示修复前 `(program)` 占 2998 hits（Canvas 光栅化在渲染进程内，非 JS 瓶颈），`(idle)` 为 0；修复后 `(idle)` 2731、`(program)` 162。非侵入式 A/B：只跳过屏幕半径 > 4000px 的 `arc` 后，该场景立刻由 ~12fps 回到 60fps，坐实病因。
+
+**机理**：`drawGravitationalField`（每 body 10 环）、轨道圆、`Container` 环（半径 `UNIVERSE_RANGE=200_000`）、恒星本体和着陆高度带，在高 zoom 下屏幕半径可达 **10⁶ px**；2.5 s 内 5802 次 arc 调用中 4676 次是 >4000px 超大圆。AOSP 用 GPU 绘制，巨大圆被硬件裁剪；Canvas 2D 会为整圆生成路径并交给 Skia 细分光栅，成本随半径爆炸。原版不吃内存不是因为圆小，而是因为那层活由 GPU/系统合成器干掉了。
+
+### 7.2 修法（等价绘制，不改真源数值）
+
+- `renderer.ts` 新增 `ViewBounds` 与三个判定：只剔除「确定不可见」的圆/圆盘；完全覆盖视口的圆盘只填视口矩形（穿太阳时等价且省百万像素圆）；视口内曲率极小的巨大圆用一段切线近似（误差 < 1px 级）。
+- 纹理 `Path2D` 叠加视口矩形 `clip()`；`Spark` 先做点-视口判定；行星本体/边框/星形光晕都加可见性判定。
+- `PlatLogoStage` 的 warp 进度由每帧 `setState` 节流到 ~15Hz，95 条 Logo path 抽成 `useMemo` 稳定引用；星点按 plane 合并 path fill；HDR 闪白改合成层。
+- **未改**：`universe.ts` 全部物理常量、13 张 Namer 数据表、95 条 platlogo path、10 张纹理、`TRACK_LENGTH=10_000` 的轨迹绘制、DPR 上限、相机与 autopilot 算法。
+
+### 7.3 同时回归移植标准
+
+- 删除 `src/audio/soundEngine.ts` 与全部调用/静音按钮/音频图标：AOSP 彩蛋没有这层 Web Audio 合成反馈，听到的 D4 升调、65/48Hz warp 振荡、五音完成音等均非原版声效。
+- 删除 `src/components/AboutPhoneModal.tsx` 与其三连击解锁：本站不是「设置」App，打开即是游戏主体（十七星 → 行星 17 → Landroid），不需要仿手机点版本号。
+- 唯一保留的偏离：`src/data/i18n.ts` 的中英文标识切换。原版全英文，默认 `en` 与原移植稿文案逐字一致；中文只作用于 UI 标识/提示，不动程序化内容与数值。偏好存 `android17.egg.lang`，`document.documentElement.lang` 同步。
+
+### 7.4 留口
+
+- warp 星场偶发 33ms 长帧在 headless SwiftShader 软合成下多次复跑波动于 0~68/298，p50 始终 16.7ms 且无 >50ms 帧；`fillRect` 已从 20018/3s 降到 144/3s，JS 侧无热点，判断为合成管线抖动，真机需实测。
+- 大圆切线近似是 Canvas 2D 的等价绘制选择，不等于在 Web 端实现 AOSP 的 GPU shape drawable；半径阈值 4096px 为本仓实测口径，非 AOSP 常量。
+- 原版流程核对表（§1 第 1 行「Settings → About phone → 三连击」）描述的是 **AOSP 真源入口**，保留不动；本站只是不复刻这层手机设置外壳。

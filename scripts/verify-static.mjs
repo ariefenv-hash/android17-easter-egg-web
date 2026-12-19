@@ -15,13 +15,21 @@ const html = read('index.html');
 const app = read('src/App.tsx');
 const platLogo = read('src/components/PlatLogoStage.tsx');
 const landroid = read('src/components/LandroidStage.tsx');
-const about = read('src/components/AboutPhoneModal.tsx');
-const audio = read('src/audio/soundEngine.ts');
 const universe = read('src/engine/universe.ts');
 const renderer = read('src/engine/renderer.ts');
 const strings = read('src/data/landroidStrings.ts');
 const platData = read('src/data/platlogoData.ts');
 const assets = read('src/data/landroidAssets.ts');
+const i18n = read('src/data/i18n.ts');
+const icons = read('src/components/Icons.tsx');
+const exists = (p) => fs.existsSync(path.join(root, p));
+const allSrc = (function collect(dir) {
+  return fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => {
+    const rel = path.join(dir, e.name);
+    if (e.isDirectory()) return collect(rel);
+    return /\.(ts|tsx|js|css)$/.test(e.name) ? [read(rel)] : [];
+  }).join('\n');
+})('src');
 
 // ---- Template exclusion -------------------------------------------------
 ok('package.name 已脱离 react-example', pkg.includes('"name": "android17-easter-egg-web"'));
@@ -62,13 +70,35 @@ ok('三阶段 App 路由齐全',
 ok('阶段回写不重置 warp hold', app.includes('platLogoEntry') && app.includes('do not re-seed'));
 ok('onExitDream 使用稳定回调', app.includes('useCallback(() => {\n    setDreamMode(false);'));
 
-// ---- Settings unlock ----------------------------------------------------
-ok('About Phone 三连击解锁', about.includes('const REQUIRED_TAPS = 3') && about.includes('const TAP_WINDOW_MS = 500'));
-ok('About Phone 无 android17-qpr2 未核验声明', !about.includes('android17-qpr2-release'));
+// ---- 回归移植标准：无 Web Audio / 无设置模拟器 -----------------------------
+ok('Web Audio 合成层已整体移除',
+  !exists('src/audio/soundEngine.ts') &&
+  !/AudioContext|OscillatorNode|BiquadFilterNode|createGain\(|soundEngine/.test(allSrc));
+ok('静音按钮与音频/手机图标已移除',
+  !app.includes('Unmute audio') && !icons.includes('export const Volume') && !icons.includes('export const Smartphone'));
+ok('About Phone 三连击模拟器已移除',
+  !exists('src/components/AboutPhoneModal.tsx') &&
+  !app.includes('showAboutPhone') && !/REQUIRED_TAPS|TAP_WINDOW_MS|Android version/.test(allSrc));
+ok('顶栏只留阶段跳转与语言切换',
+  app.includes('data-lang-toggle="true"') && (app.match(/type="button"/g) || []).length === 5);
 
-// ---- Audio --------------------------------------------------------------
-ok('静音使用 masterGain 统一控制', audio.includes('masterGain') && audio.includes('setTargetAtTime(muted ? 0 : 1'));
-ok('warp 音频链释放全部节点', audio.includes('filter?.disconnect()') && audio.includes('gain?.disconnect()'));
+// ---- 唯一允许的偏离：界面标识中英文切换 -----------------------------------
+ok('中英文字典与切换存在',
+  exists('src/data/i18n.ts') && i18n.includes("export type Lang = 'en' | 'zh'") && app.includes('readLang'));
+ok('默认英文逐字等于原版',
+  i18n.includes("stars: '17 Stars'") && i18n.includes("inFlight: 'STS: IN FLIGHT'") &&
+  i18n.includes("hintDrag: 'Drag across all 17 stars and close the loop · Space to skip'"));
+ok('中文只换 UI 标识，数据表保持原样',
+  i18n.includes('不触碰') && !/CONSTELLATIONS|ACTIVITIES|PLANET_DESCRIPTORS/.test(i18n));
+ok('两阶段消费 UI 字典并持久化偏好',
+  platLogo.includes('UI[lang]') && landroid.includes('UI[lang]') && i18n.includes('android17.egg.lang'));
+
+// ---- 渲染性能（等价绘制优化，不改物理数值） --------------------------------
+ok('视口裁剪与大圆等价近似就位',
+  renderer.includes('circleMayBeVisible') && renderer.includes('discCoversView') &&
+  renderer.includes('BIG_CIRCLE_PX') && renderer.includes('circlePath'));
+ok('warp 进度 15Hz + 静态 SVG 引用', platLogo.includes('lastProgressTs') && platLogo.includes('useMemo'));
+ok('HDR 闪白改独立合成层', platLogo.includes('flashRef') && platLogo.includes('style.opacity = inWarp'));
 
 // ---- Landroid physics / seeds / renderer --------------------------------
 const universeConstants = [

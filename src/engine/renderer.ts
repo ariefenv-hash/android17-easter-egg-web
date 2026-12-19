@@ -43,6 +43,78 @@ export function getCompiledAssets(): CompiledAssets {
   return cachedAssets;
 }
 
+/**
+ * 视口裁剪（Web Canvas 2D 等价绘制优化，不改任何物理/数值）：
+ * AOSP 用 GPU 绘制 VisibleUniverse，巨大同心圆会被硬件裁剪；Canvas 2D 的
+ * arc() 会为半径百万像素的圆生成完整路径，实测在高 zoom/穿太阳/着陆段
+ * 单帧出现 4000+ 个超大圆，主线程光栅降到 ~12fps。
+ * 这里只跳过「确定不可见」的圆，并把曲率半径远大于视口的圆在视口内
+ * 用一段切线等价近似（误差 < 1px 级），其余绘制逐值不变。
+ */
+export interface ViewBounds {
+  left: number; top: number; right: number; bottom: number;
+  zoom: number; diag: number;
+}
+
+const BIG_CIRCLE_PX = 4096;
+
+function nearestInView(cx: number, cy: number, vb: ViewBounds) {
+  return {
+    x: Math.max(vb.left, Math.min(cx, vb.right)),
+    y: Math.max(vb.top, Math.min(cy, vb.bottom)),
+  };
+}
+
+/** 圆周是否可能穿过视口（r 太小或完全包围视口都为 false）。 */
+export function circleMayBeVisible(cx: number, cy: number, r: number, vb: ViewBounds): boolean {
+  const n = nearestInView(cx, cy, vb);
+  const dMin = Math.hypot(cx - n.x, cy - n.y);
+  if (r < dMin) return false;
+  const dMax = Math.max(
+    Math.hypot(cx - vb.left, cy - vb.top), Math.hypot(cx - vb.right, cy - vb.top),
+    Math.hypot(cx - vb.left, cy - vb.bottom), Math.hypot(cx - vb.right, cy - vb.bottom)
+  );
+  return r <= dMax;
+}
+
+/** 圆盘是否与视口相交（用于填充体）。 */
+export function discIntersectsView(cx: number, cy: number, r: number, vb: ViewBounds): boolean {
+  const n = nearestInView(cx, cy, vb);
+  return (cx - n.x) ** 2 + (cy - n.y) ** 2 <= r * r;
+}
+
+/** 圆盘是否完全覆盖视口（此时圆边界不可见，可只填视口矩形）。 */
+export function discCoversView(cx: number, cy: number, r: number, vb: ViewBounds): boolean {
+  const r2 = r * r;
+  return (cx - vb.left) ** 2 + (cy - vb.top) ** 2 <= r2 &&
+    (cx - vb.right) ** 2 + (cy - vb.top) ** 2 <= r2 &&
+    (cx - vb.left) ** 2 + (cy - vb.bottom) ** 2 <= r2 &&
+    (cx - vb.right) ** 2 + (cy - vb.bottom) ** 2 <= r2;
+}
+
+/**
+ * 追加一条圆弧路径。wx/wy 为圆心的 world 坐标（用于判定与切线方向），
+ * ox/oy 为当前变换下绘制该圆心所用的坐标（translate 后通常为 0,0）。
+ */
+function circlePath(
+  ctx: CanvasRenderingContext2D,
+  wx: number, wy: number, ox: number, oy: number, r: number, vb: ViewBounds
+) {
+  ctx.beginPath();
+  if (r * vb.zoom > BIG_CIRCLE_PX) {
+    const n = nearestInView(wx, wy, vb);
+    const theta = Math.atan2(n.y - wy, n.x - wx);
+    const px = ox + r * Math.cos(theta);
+    const py = oy + r * Math.sin(theta);
+    const dx = -Math.sin(theta), dy = Math.cos(theta);
+    const L = vb.diag;
+    ctx.moveTo(px - dx * L, py - dy * L);
+    ctx.lineTo(px + dx * L, py + dy * L);
+  } else {
+    ctx.arc(ox, oy, r, 0, PI2);
+  }
+}
+
 function strokeStarRounded(
   ctx: CanvasRenderingContext2D,
   radius1: number,
@@ -108,18 +180,19 @@ function drawGravitationalField(
   ctx: CanvasRenderingContext2D,
   planet: Planet,
   now: number,
-  zoom: number
+  zoom: number,
+  vb: ViewBounds
 ) {
   const rings = 10;
-  ctx.lineWidth = 2 / zoom;
   for (let i = 0; i < rings; i++) {
     const force = lerp(2000, 0.01, (i - (now % 1)) / rings);
     const r = Math.sqrt((GRAVITATION * planet.mass * SPACECRAFT_MASS) / force);
     if (!Number.isFinite(r) || r <= 0) continue;
+    if (!circleMayBeVisible(planet.pos.x, planet.pos.y, r, vb)) continue;
     const alpha = lerp(0.75, 0.1, i / rings);
-    ctx.beginPath();
-    ctx.arc(planet.pos.x, planet.pos.y, r, 0, PI2);
+    circlePath(ctx, planet.pos.x, planet.pos.y, planet.pos.x, planet.pos.y, r, vb);
     ctx.strokeStyle = `rgba(255, 0, 0, ${alpha.toFixed(3)})`;
+    ctx.lineWidth = 2 / zoom;
     ctx.stroke();
   }
 }
@@ -129,31 +202,40 @@ function drawPlanet(
   planet: Planet,
   universe: Universe,
   zoom: number,
-  assets: CompiledAssets
+  assets: CompiledAssets,
+  vb: ViewBounds
 ) {
   // New in Android 17: muted Eigengrau4 until discovered, then full color + procedural texture!
   const drawColor = planet.explored ? planet.color : COLORS.eigengrau4;
 
-  if (DRAW_ORBITS) {
-    ctx.beginPath();
-    ctx.arc(planet.orbitCenter.x, planet.orbitCenter.y, vDist(planet.pos, planet.orbitCenter), 0, PI2);
+  const orbitR = vDist(planet.pos, planet.orbitCenter);
+  if (DRAW_ORBITS && circleMayBeVisible(planet.orbitCenter.x, planet.orbitCenter.y, orbitR, vb)) {
+    circlePath(ctx, planet.orbitCenter.x, planet.orbitCenter.y, planet.orbitCenter.x, planet.orbitCenter.y, orbitR, vb);
     ctx.strokeStyle = COLORS.eigengrau3;
     ctx.lineWidth = 1 / zoom;
     ctx.stroke();
   }
 
   if (DRAW_GRAVITATIONAL_FIELDS) {
-    drawGravitationalField(ctx, planet, universe.now, zoom);
+    drawGravitationalField(ctx, planet, universe.now, zoom, vb);
   }
+
+  // 本体完全在视口外时，后面的填充/纹理/边框都不可见，直接收工。
+  if (!discIntersectsView(planet.pos.x, planet.pos.y, planet.radius, vb)) return;
 
   ctx.save();
   ctx.translate(planet.pos.x, planet.pos.y);
 
   // Fill planet body with Eigengrau to occlude grid/orbits behind it
-  ctx.beginPath();
-  ctx.arc(0, 0, planet.radius, 0, PI2);
-  ctx.fillStyle = COLORS.eigengrau;
-  ctx.fill();
+  if (discCoversView(planet.pos.x, planet.pos.y, planet.radius, vb)) {
+    ctx.fillStyle = COLORS.eigengrau;
+    ctx.fillRect(vb.left - planet.pos.x, vb.top - planet.pos.y, vb.right - vb.left, vb.bottom - vb.top);
+  } else {
+    ctx.beginPath();
+    ctx.arc(0, 0, planet.radius, 0, PI2);
+    ctx.fillStyle = COLORS.eigengrau;
+    ctx.fill();
+  }
 
   // Android 17: clipped SVG surface texture when explored, zoomed in, and nearby!
   if (
@@ -162,8 +244,14 @@ function drawPlanet(
     vDist(planet.pos, universe.ship.pos) < 10_000
   ) {
     ctx.save();
+    if (!discCoversView(planet.pos.x, planet.pos.y, planet.radius, vb)) {
+      ctx.beginPath();
+      ctx.arc(0, 0, planet.radius, 0, PI2);
+      ctx.clip();
+    }
+    // 纹理 Path2D 只光栅化视口内区域（与圆 clip 叠加，视觉等价）。
     ctx.beginPath();
-    ctx.arc(0, 0, planet.radius, 0, PI2);
+    ctx.rect(vb.left - planet.pos.x, vb.top - planet.pos.y, vb.right - vb.left, vb.bottom - vb.top);
     ctx.clip();
 
     const textureScale = planet.radius / (PLANET_TEXTURE_SIZE / 2);
@@ -186,11 +274,12 @@ function drawPlanet(
   }
 
   // Outer planetary rim
-  ctx.beginPath();
-  ctx.arc(0, 0, planet.radius, 0, PI2);
-  ctx.strokeStyle = drawColor;
-  ctx.lineWidth = 2 / zoom;
-  ctx.stroke();
+  if (circleMayBeVisible(planet.pos.x, planet.pos.y, planet.radius, vb)) {
+    circlePath(ctx, planet.pos.x, planet.pos.y, 0, 0, planet.radius, vb);
+    ctx.strokeStyle = drawColor;
+    ctx.lineWidth = 2 / zoom;
+    ctx.stroke();
+  }
 
   ctx.restore();
 }
@@ -199,37 +288,48 @@ function drawStar(
   ctx: CanvasRenderingContext2D,
   star: Star,
   now: number,
-  zoom: number
+  zoom: number,
+  vb: ViewBounds
 ) {
   ctx.save();
   ctx.translate(star.pos.x, star.pos.y);
 
   if (DRAW_STAR_GRAVITATIONAL_FIELDS) {
-    drawGravitationalField(ctx, star, now, zoom);
+    drawGravitationalField(ctx, star, now, zoom, vb);
   }
 
-  ctx.beginPath();
-  ctx.arc(0, 0, star.radius, 0, PI2);
-  ctx.fillStyle = star.color;
-  ctx.fill();
+  // 穿过恒星内部时星体完全覆盖视口，只填视口矩形即可（等价且省百万像素圆）。
+  if (discCoversView(star.pos.x, star.pos.y, star.radius, vb)) {
+    ctx.fillStyle = star.color;
+    ctx.fillRect(vb.left - star.pos.x, vb.top - star.pos.y, vb.right - vb.left, vb.bottom - vb.top);
+  } else if (discIntersectsView(star.pos.x, star.pos.y, star.radius, vb)) {
+    ctx.beginPath();
+    ctx.arc(0, 0, star.radius, 0, PI2);
+    ctx.fillStyle = star.color;
+    ctx.fill();
+  }
 
-  ctx.save();
-  ctx.rotate((star.anim / 23) * PI2);
-  strokeStarRounded(ctx, star.radius + 80, star.radius + 250, STAR_POINTS, star.color, 3 / zoom);
-  ctx.restore();
+  if (circleMayBeVisible(star.pos.x, star.pos.y, star.radius + 250, vb)) {
+    ctx.save();
+    ctx.rotate((star.anim / 23) * PI2);
+    strokeStarRounded(ctx, star.radius + 80, star.radius + 250, STAR_POINTS, star.color, 3 / zoom);
+    ctx.restore();
+  }
 
-  ctx.save();
-  ctx.rotate((star.anim / -19) * PI2);
-  strokeStarRounded(ctx, star.radius + 20, star.radius + 200, STAR_POINTS + 1, star.color, 3 / zoom);
-  ctx.restore();
+  if (circleMayBeVisible(star.pos.x, star.pos.y, star.radius + 200, vb)) {
+    ctx.save();
+    ctx.rotate((star.anim / -19) * PI2);
+    strokeStarRounded(ctx, star.radius + 20, star.radius + 200, STAR_POINTS + 1, star.color, 3 / zoom);
+    ctx.restore();
+  }
 
   ctx.restore();
 }
 
-function drawContainer(ctx: CanvasRenderingContext2D, container: Container, zoom: number) {
+function drawContainer(ctx: CanvasRenderingContext2D, container: Container, zoom: number, vb: ViewBounds) {
+  if (!circleMayBeVisible(0, 0, container.radius, vb)) return;
   ctx.save();
-  ctx.beginPath();
-  ctx.arc(0, 0, container.radius, 0, PI2);
+  circlePath(ctx, 0, 0, 0, 0, container.radius, vb);
   ctx.strokeStyle = '#800000';
   ctx.lineWidth = 1 / zoom;
   ctx.setLineDash([8 / zoom, 8 / zoom]);
@@ -260,8 +360,9 @@ function drawLanding(ctx: CanvasRenderingContext2D, landing: Landing, zoom: numb
   ctx.restore();
 }
 
-function drawSpark(ctx: CanvasRenderingContext2D, spark: Spark, zoom: number) {
+function drawSpark(ctx: CanvasRenderingContext2D, spark: Spark, zoom: number, vb: ViewBounds) {
   if (spark.fuse.lifetime < 0) return;
+  if (spark.pos.x < vb.left || spark.pos.x > vb.right || spark.pos.y < vb.top || spark.pos.y > vb.bottom) return;
   const life = 1 - spark.fuse.lifetime / spark.ttl;
   ctx.save();
   switch (spark.style) {
@@ -322,7 +423,7 @@ function drawTrack(ctx: CanvasRenderingContext2D, ship: Spacecraft, zoom: number
   ctx.restore();
 }
 
-function drawAutopilot(ctx: CanvasRenderingContext2D, autopilot: Autopilot, zoom: number) {
+function drawAutopilot(ctx: CanvasRenderingContext2D, autopilot: Autopilot, zoom: number, vb: ViewBounds) {
   if (!autopilot.target) return;
   const target = autopilot.target;
 
@@ -340,11 +441,13 @@ function drawAutopilot(ctx: CanvasRenderingContext2D, autopilot: Autopilot, zoom
   );
 
   // Landing altitude band
-  ctx.beginPath();
-  ctx.arc(0, 0, target.radius + autopilot.landingAltitude / 2, 0, PI2);
-  ctx.strokeStyle = 'rgba(66, 133, 244, 0.125)';
-  ctx.lineWidth = autopilot.landingAltitude;
-  ctx.stroke();
+  const bandR = target.radius + autopilot.landingAltitude / 2;
+  if (circleMayBeVisible(target.pos.x, target.pos.y, bandR, vb)) {
+    circlePath(ctx, target.pos.x, target.pos.y, 0, 0, bandR, vb);
+    ctx.strokeStyle = 'rgba(66, 133, 244, 0.125)';
+    ctx.lineWidth = autopilot.landingAltitude;
+    ctx.stroke();
+  }
   ctx.restore();
 
   // Leading vector line & reticle
@@ -428,6 +531,11 @@ export function renderUniverseFrame(
   const top = -cameraOffset.y - visibleSpaceH * 0.5;
   const right = left + visibleSpaceW;
   const bottom = top + visibleSpaceH;
+  const vb: ViewBounds = {
+    left, top, right, bottom,
+    zoom: cameraZoom,
+    diag: Math.hypot(visibleSpaceW, visibleSpaceH),
+  };
 
   let gridStep = 1000;
   while (gridStep * cameraZoom < 32) {
@@ -468,26 +576,26 @@ export function renderUniverseFrame(
     if (c instanceof Landing) {
       drawLanding(ctx, c, cameraZoom);
     } else if (c instanceof Container) {
-      drawContainer(ctx, c, cameraZoom);
+      drawContainer(ctx, c, cameraZoom, vb);
     }
   }
 
   // Star
-  drawStar(ctx, universe.star, universe.now, cameraZoom);
+  drawStar(ctx, universe.star, universe.now, cameraZoom, vb);
 
   // Entities (Planets & Sparks)
   for (const e of universe.entities) {
     if (e === universe.star) continue;
     if (e instanceof Spark) {
-      drawSpark(ctx, e, cameraZoom);
+      drawSpark(ctx, e, cameraZoom, vb);
     } else if (e instanceof Planet) {
-      drawPlanet(ctx, e, universe, cameraZoom, assets);
+      drawPlanet(ctx, e, universe, cameraZoom, assets, vb);
     }
   }
 
   // Autopilot overlay
   if (universe.ship.autopilot?.enabled) {
-    drawAutopilot(ctx, universe.ship.autopilot, cameraZoom);
+    drawAutopilot(ctx, universe.ship.autopilot, cameraZoom, vb);
   }
 
   // Spacecraft + Track

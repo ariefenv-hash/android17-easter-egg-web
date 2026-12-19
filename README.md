@@ -21,7 +21,7 @@ npm run build        # dist/
 npm run preview
 ```
 
-No API keys, server, or environment variables are required. Everything runs in the browser (Canvas 2D + Web Audio + vibration API). Fonts use system fallbacks; there are no external network requests.
+No API keys, server, or environment variables are required. Everything runs in the browser (Canvas 2D + vibration API); **no Web Audio synthesis** — the original egg has no such feedback layer. Fonts use system fallbacks; there are no external network requests.
 
 ### GitHub Pages / sub-path deploy
 
@@ -33,12 +33,11 @@ VITE_BASE_PATH=/<repo-name>/ npm run build
 
 | Where | Input |
 | --- | --- |
-| About Phone dialog | tap **Android version** 3 times quickly (500 ms window) |
 | Star puzzle | drag across all 17 stars, then back to the green first star |
 | Planet 17 | pointer hold, or hold <kbd>Space</kbd> (5 s warp + 1 s hold) |
 | Landroid | drag anywhere / <kbd>WASD</kbd> + <kbd>Space</kbd> / wheel to zoom |
 | Shortcuts | <kbd>P</kbd> autopilot, <kbd>Z</kbd> dynamic zoom, <kbd>Esc</kbd> exits Dream |
-| Header | jump between stages, open About Phone, mute audio |
+| Header | jump between stages, `Dream` screensaver, **EN / 中** label switch |
 
 ## Layout
 
@@ -47,18 +46,20 @@ src/
   App.tsx                     three-stage router
   components/PlatLogoStage.tsx star puzzle + Starfield + warp
   components/LandroidStage.tsx simulation loop, HUD, flight stick
-  components/AboutPhoneModal.tsx Settings unlock simulator
   engine/                     math, universe physics, autopilot, namer, renderer
-  data/                       platlogo paths, Landroid strings, SVG assets
-  audio/soundEngine.ts        Web Audio feedback
-docs/AOSP_VERIFICATION.md     full audit
+  data/                       platlogo paths, Landroid strings, SVG assets, i18n labels
+docs/AOSP_VERIFICATION.md     full audit (incl. §7 runtime evidence)
 scripts/verify-static.mjs     static assertions
+scripts/verify-runtime.cjs    real-Chrome runtime assertions
 ```
 
 ## Notes
 
 - This is a study/port, not an official Google product. AOSP-derived assets and string tables belong to their respective copyright holders (Apache-2.0).
 - `STAR_POINTS = 37` reflects Android 17's API level; the system designation prefix uses the release number `17`.
-- Audio is synthesized in the browser; vibration is best-effort and device-dependent.
+- Vibration is best-effort and device-dependent; no audio is synthesized in the browser.
 - AI Studio template files (`.env.example`, `metadata.json`, `bun.lock`) are excluded; `npm run verify:static` asserts their absence.
-- Web-layer extensions (audio synthesis, stage-jump header, seed loop, star state colors) are labeled in `docs/AOSP_VERIFICATION.md` §5.2.
+- Web-layer extensions (stage-jump header, seed loop, star state colors) are labeled in `docs/AOSP_VERIFICATION.md` §5.2.
+- The **only** intentional deviation from the all-English original is the EN / 中 interface-label switch (`src/data/i18n.ts`): default `en` reproduces the original strings verbatim; `zh` translates UI labels/hints only. Namer tables, star-system names, telemetry lines, physics constants and SVG assets are untouched.
+- The Settings → About phone → triple-tap unlock simulator has been removed: this port opens directly into the egg itself, not a phone-settings mock.
+- Rendering is viewport-culled with an equivalent tangent approximation for circles far larger than the viewport; see §7 for the frame-time evidence behind the high-zoom / solar-transit / landing stutter fix.

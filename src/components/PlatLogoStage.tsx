@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { PLATLOGO_PATHS, PLATLOGO_VIEWBOX } from '../data/platlogoData';
-import { soundEngine } from '../audio/soundEngine';
+import { Lang, UI, fill } from '../data/i18n';
 
 const LAUNCH_TIME = 5000;
 const EXTRA_HOLD_TIME = 1000;
@@ -14,6 +14,7 @@ const MAX_DOTS = 17;
 export type PlatLogoPhase = 'HEPTADECAGRAM' | 'PLATLOGO';
 
 interface PlatLogoStageProps {
+  lang: Lang;
   initialPhase?: PlatLogoPhase;
   onPhaseChange?: (phase: PlatLogoPhase) => void;
   onLaunchLandroid: () => void;
@@ -36,6 +37,7 @@ function distToSegmentSq(px: number, py: number, ax: number, ay: number, bx: num
 }
 
 export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
+  lang,
   initialPhase = 'HEPTADECAGRAM',
   onPhaseChange,
   onLaunchLandroid,
@@ -44,12 +46,27 @@ export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
   const heptaCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const logoWrapRef = useRef<HTMLDivElement | null>(null);
   const logoPointerIdRef = useRef<number | null>(null);
+  const flashRef = useRef<HTMLDivElement | null>(null);
 
   const [phase, setPhase] = useState<PlatLogoPhase>(initialPhase);
   const [connectedCount, setConnectedCount] = useState(0);
   const [isWarping, setIsWarping] = useState(false);
   const [warpProgress, setWarpProgress] = useState(0);
   const [heptaFadingOut, setHeptaFadingOut] = useState(false);
+  const t = UI[lang];
+
+  // 95 条 pathData 是静态真源资产，抽成稳定元素引用，避免 warp 进度更新时
+  // 每帧重新 diff 整棵 SVG（Web 层渲染优化，不改 platlogoData 一个字节）。
+  const logoPaths = useMemo(() => PLATLOGO_PATHS.map((p, idx) => (
+    <path
+      key={`${p.name}-${idx}`}
+      d={p.d}
+      fill={p.fill ?? 'none'}
+      stroke={p.stroke ?? 'none'}
+      strokeWidth={p.strokeWidth}
+      strokeLinecap={p.strokeLineCap}
+    />
+  )), []);
 
   const phaseRef = useRef<PlatLogoPhase>(initialPhase);
   const warpRef = useRef<number>(initialPhase === 'HEPTADECAGRAM' ? 0.1 : MIN_WARP);
@@ -83,12 +100,10 @@ export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
     warpStartTsRef.current = null;
     warpTargetAnimRef.current.active = false;
     warpRef.current = initialPhase === 'HEPTADECAGRAM' ? 0.1 : MIN_WARP;
-    soundEngine.stopWarp();
   }, [initialPhase]);
 
   const swapToPlatlogo = useCallback(() => {
     if (phaseRef.current === 'PLATLOGO') return;
-    soundEngine.playHeptadecagramComplete();
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       navigator.vibrate?.([25, 40, 35]);
     }
@@ -122,7 +137,6 @@ export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
       duration: LAUNCH_TIME,
     };
     setIsWarping(true);
-    soundEngine.startWarp();
   }, [swapToPlatlogo]);
 
   const stopWarp = useCallback(() => {
@@ -144,7 +158,6 @@ export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
     if (logoWrapRef.current) {
       logoWrapRef.current.style.transform = 'translate3d(0px, 0px, 0px)';
     }
-    soundEngine.stopWarp();
   }, []);
 
   // Keyboard Spacebar shortcut (matches PlatLogoActivity.onKeyDown / onKeyUp)
@@ -167,7 +180,6 @@ export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      soundEngine.stopWarp();
     };
   }, [startWarp, stopWarp]);
 
@@ -215,6 +227,8 @@ export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
     let rafId = 0;
     let lastTs = performance.now();
     let launched = false;
+    // Warp 百分比与进度条只需 ~15Hz；旧实现每帧 setState 会重渲染整棵 SVG。
+    let lastProgressTs = 0;
 
     const frame = (now: number) => {
       const dt = now - lastTs;
@@ -238,8 +252,10 @@ export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
       // Check launch trigger (LAUNCH_TIME + 1000ms hold)
       if (isHoldingWarpRef.current && warpStartTsRef.current !== null && !launched) {
         const elapsed = now - warpStartTsRef.current;
-        setWarpProgress(Math.min(1, elapsed / (LAUNCH_TIME + EXTRA_HOLD_TIME)));
-        soundEngine.updateWarp(warpFrac);
+        if (now - lastProgressTs > 66) {
+          lastProgressTs = now;
+          setWarpProgress(Math.min(1, elapsed / (LAUNCH_TIME + EXTRA_HOLD_TIME)));
+        }
 
         if (now - lastRumbleTsRef.current > 65 && warpFrac > 0.05) {
           lastRumbleTsRef.current = now;
@@ -251,7 +267,6 @@ export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
         if (elapsed >= LAUNCH_TIME + EXTRA_HOLD_TIME) {
           launched = true;
           isHoldingWarpRef.current = false;
-          soundEngine.playBlastOff();
           if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
             navigator.vibrate?.([60, 30, 120]);
           }
@@ -341,19 +356,26 @@ export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
           ctx.stroke();
         }
 
+        // 每个 plane 的 32 个星点合并成一次 path fill（fillRect ×32 → fill ×1，
+        // 光栅结果逐像素等价），消除每帧上百次小矩形提交。
+        ctx.beginPath();
         for (let i = start; i < end; i++) {
           const x1 = stars[4 * i + 2];
           const y1 = stars[4 * i + 3];
-          ctx.fillRect(x1 - w / 2, y1 - w / 2, w, w);
+          ctx.rect(x1 - w / 2, y1 - w / 2, w, w);
         }
+        ctx.fill();
       }
 
       ctx.restore();
 
       // HDR white flash overlay during warp (frac * frac)
-      if (inWarp && warpFrac > 0) {
-        ctx.fillStyle = `rgba(255, 255, 255, ${(warpFrac * warpFrac).toFixed(4)})`;
-        ctx.fillRect(0, 0, width, height);
+      // Web 端用独立合成层的 opacity 承载，等价于 AOSP 在 canvas 上叠白色
+      // alpha 覆盖，省掉每帧一次全屏半透明 fillRect。
+      if (flashRef.current) {
+        flashRef.current.style.opacity = inWarp && warpFrac > 0
+          ? (warpFrac * warpFrac).toFixed(4)
+          : '0';
       }
 
       rafId = requestAnimationFrame(frame);
@@ -508,7 +530,6 @@ export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
             if (path.length === 0) {
               path.push(i);
               hitAny = true;
-              soundEngine.playStarConnect(0);
               if (typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate?.(10);
             } else {
               const lastDot = path[path.length - 1];
@@ -517,7 +538,6 @@ export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
                 if (!visited || (path.length === MAX_DOTS && path[0] === i)) {
                   path.push(i);
                   hitAny = true;
-                  soundEngine.playStarConnect(path.length - 1);
                   if (typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate?.(10);
                 }
               }
@@ -606,6 +626,8 @@ export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
     <div className="relative w-full h-full overflow-hidden bg-black select-none">
       {/* Starfield background canvas */}
       <canvas ref={starCanvasRef} className="absolute inset-0 w-full h-full block" />
+      {/* Warp HDR 闪白合成层（等价替代每帧全屏 alpha fillRect） */}
+      <div ref={flashRef} className="pointer-events-none absolute inset-0 bg-white opacity-0" aria-hidden="true" />
 
       {/* Center Stage Container (75% of min viewport side, max 600px) */}
       <div className="relative z-10 w-full h-full flex items-center justify-center">
@@ -619,7 +641,7 @@ export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
             <canvas
               ref={heptaCanvasRef}
               className="touch-none cursor-crosshair"
-              aria-label="Android 17 Heptadecagram star puzzle: drag through all 17 stars and back to the first star"
+              aria-label={t.puzzleAria}
             />
           </div>
         )}
@@ -648,7 +670,7 @@ export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
           onPointerCancel={stopWarp}
           role="button"
           tabIndex={phase === 'PLATLOGO' ? 0 : -1}
-          aria-label="Android 17 Planet Logo. Press and hold to engage warp drive and launch Landroid."
+          aria-label={t.logoAria}
           className={`relative flex items-center justify-center transition-opacity duration-500 touch-none ${
             phase === 'PLATLOGO'
               ? 'opacity-100 cursor-grab active:cursor-grabbing pointer-events-auto'
@@ -664,16 +686,7 @@ export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
             className="w-full h-full drop-shadow-[0_0_40px_rgba(179,31,127,0.35)]"
             aria-hidden="true"
           >
-            {PLATLOGO_PATHS.map((p, idx) => (
-              <path
-                key={`${p.name}-${idx}`}
-                d={p.d}
-                fill={p.fill ?? 'none'}
-                stroke={p.stroke ?? 'none'}
-                strokeWidth={p.strokeWidth}
-                strokeLinecap={p.strokeLineCap}
-              />
-            ))}
+            {logoPaths}
           </svg>
         </div>
       </div>
@@ -683,17 +696,17 @@ export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
         {phase === 'HEPTADECAGRAM' ? (
           <p className="font-mono text-xs tracking-wide text-[#A7A7CA] tabular-nums">
             {connectedCount === 0
-              ? 'Drag across all 17 stars and close the loop · Space to skip'
+              ? t.hintDrag
               : connectedCount < MAX_DOTS
-              ? `Constellation ${connectedCount} / ${MAX_DOTS} stars linked`
-              : 'Return to the highlighted green star to complete the loop'}
+              ? fill(t.hintLinked, { n: connectedCount, max: MAX_DOTS })
+              : t.hintReturn}
           </p>
         ) : (
           <div className="flex flex-col items-center gap-2">
             <p className="font-mono text-xs tracking-wide text-[#B7B7FF] tabular-nums">
               {isWarping
-                ? `WARP ENGAGED · ${Math.round(warpProgress * 100)}% · KEEP HOLDING TO LAUNCH LANDROID`
-                : 'Press and hold Planet 17 (or hold Spacebar) to blast off'}
+                ? fill(t.warpEngaged, { p: Math.round(warpProgress * 100) })
+                : t.hintHold}
             </p>
             <div className="w-56 h-0.5 bg-white/15 overflow-hidden">
               <div

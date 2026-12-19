@@ -1,0 +1,113 @@
+{
+  "url": "http://127.0.0.1:5311/android17-easter-egg-web/",
+  "summary": {
+    "pass": 16,
+    "fail": 0
+  },
+  "frames": {
+    "zoom": {
+      "label": "高 zoom 近景",
+      "n": 149,
+      "p50": 16.7,
+      "p95": 16.7,
+      "max": 16.8,
+      "over32": 0,
+      "over50": 0,
+      "avg": 16.7
+    },
+    "warp": {
+      "label": "warp 星场",
+      "n": 298,
+      "p50": 16.7,
+      "p95": 16.7,
+      "max": 16.8,
+      "over32": 0,
+      "over50": 0,
+      "avg": 16.7
+    }
+  },
+  "bigArcs": 0,
+  "checks": [
+    {
+      "name": "未构造任何 AudioContext（Web Audio 已移除）",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "顶栏仅 5 个按钮：三阶段 + 屏保 + 语言",
+      "ok": true,
+      "detail": "[\"17 Stars\",\"Planet 17\",\"Landroid\",\"Dream\",\"中\"]"
+    },
+    {
+      "name": "无 About Phone 三连击与静音入口",
+      "ok": true,
+      "detail": "17 Stars\nPlanet 17\nLandroid\nDream\n中\n\nDrag across all 17 stars and close the loop"
+    },
+    {
+      "name": "默认英文（原版全英文）",
+      "ok": true,
+      "detail": "en"
+    },
+    {
+      "name": "切中文：html lang / 按钮 / 本地存储同步",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "中文标识生效（顶栏与提示）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "英文提示已换下",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "中文模式遥测标识为中文",
+      "ok": true,
+      "detail": "  恒星: Kitkat Omicron (17-61120)\n 光谱: F\n半径: 7801\n  质量: 9.94e+11\n天体: 0 / 1\n\n\n状态: 飞行中\n推力: 0%\n坐标: < +504"
+    },
+    {
+      "name": "遥测英文标签已换下（数据表内容仍原样）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "语言偏好刷新后保持",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "切回英文逐字还原原版标识",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "高 zoom 近景稳定 60fps（无掉帧）",
+      "ok": true,
+      "detail": "{\"label\":\"高 zoom 近景\",\"n\":149,\"p50\":16.7,\"p95\":16.7,\"max\":16.8,\"over32\":0,\"over50\":0,\"avg\":16.7}"
+    },
+    {
+      "name": "超大圆已被视口裁剪/切线近似（>4000px arc 近零）",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "warp 星场中位 60fps 且无 >50ms 长帧",
+      "ok": true,
+      "detail": "{\"label\":\"warp 星场\",\"n\":298,\"p50\":16.7,\"p95\":16.7,\"max\":16.8,\"over32\":0,\"over50\":0,\"avg\":16.7}"
+    },
+    {
+      "name": "HTTP >=400 共 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "pageerror 共 0",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "note": "无 Web Audio / 无 About Phone 模拟器 / 中文仅作用于 UI 标识 / 高 zoom 掉帧已修复"
+}

@@ -25,7 +25,7 @@ import {
   getSystemDesignation,
 } from '../engine/universe';
 import { renderUniverseFrame } from '../engine/renderer';
-import { soundEngine } from '../audio/soundEngine';
+import { Lang, UI, fill } from '../data/i18n';
 
 const DEFAULT_CAMERA_ZOOM = 1;
 const MIN_CAMERA_ZOOM = 250 / UNIVERSE_RANGE; // 0.00125
@@ -59,6 +59,7 @@ interface TelemetrySnapshot {
 }
 
 interface LandroidStageProps {
+  lang: Lang;
   dreamMode: boolean;
   onExitDream: () => void;
 }
@@ -68,7 +69,7 @@ function capitalize(str: string): string {
   return str.charAt(0).toUpperCase() + str.slice(1);
 }
 
-export const LandroidStage: React.FC<LandroidStageProps> = ({ dreamMode, onExitDream }) => {
+export const LandroidStage: React.FC<LandroidStageProps> = ({ lang, dreamMode, onExitDream }) => {
   const spaceCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const stickCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -86,6 +87,7 @@ export const LandroidStage: React.FC<LandroidStageProps> = ({ dreamMode, onExitD
   const keysPressedRef = useRef<Set<string>>(new Set());
   const stickActiveRef = useRef<{ origin: Vec2; target: Vec2 } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const t = UI[lang];
 
   // Sync dreamMode prop into autopilot & dynamicZoom.
   // Exiting the screensaver must hand control back instead of leaving AUTO engaged.
@@ -123,18 +125,16 @@ export const LandroidStage: React.FC<LandroidStageProps> = ({ dreamMode, onExitD
 
     u.callbacks.onPlanetDiscovered = (planet: Planet, isFirstTime: boolean) => {
       if (isFirstTime) {
-        soundEngine.playPlanetDiscovered();
         if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
           navigator.vibrate?.([20, 30, 40]);
         }
-        setToastDiscovery(`DISCOVERED ${planet.name.toUpperCase()} · ${planet.description.toUpperCase()}`);
+        setToastDiscovery(fill(t.discovered, { name: planet.name.toUpperCase(), desc: planet.description.toUpperCase() }));
         if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
         toastTimerRef.current = window.setTimeout(() => setToastDiscovery(null), 4000);
       }
     };
 
     u.callbacks.onBounce = () => {
-      soundEngine.playBounce();
     };
 
     const autopilot = new Autopilot(u.ship, u);
@@ -495,7 +495,7 @@ export const LandroidStage: React.FC<LandroidStageProps> = ({ dreamMode, onExitD
         className={`absolute inset-0 w-full h-full block touch-none ${
           dreamMode ? 'cursor-pointer' : 'cursor-crosshair'
         }`}
-        aria-label="Landroid space viewport. Drag anywhere to steer and thrust, scroll to zoom."
+        aria-label={t.viewportAria}
       />
 
       {/* First-time Discovery Banner */}
@@ -513,20 +513,20 @@ export const LandroidStage: React.FC<LandroidStageProps> = ({ dreamMode, onExitD
           {/* Top-Left Star & Discovered Bodies Catalog (with AOSP flicker-in) */}
           <div className="animate-flicker-in-delay-1000 max-w-md max-h-[58vh] overflow-y-auto pr-2 pointer-events-auto">
             <pre className="font-mono text-[11px] sm:text-xs leading-[1.25] tracking-[0.06em] text-[#B7B7FF] tabular-nums whitespace-pre-wrap">
-{`  STAR: ${telemetry.starName} (${telemetry.designation})
- CLASS: ${telemetry.starClass}
-RADIUS: ${telemetry.starRadius}
-  MASS: ${telemetry.starMass.toExponential(2)}
-BODIES: ${telemetry.exploredPlanets.length} / ${telemetry.totalPlanets}
+{`${t.star} ${telemetry.starName} (${telemetry.designation})
+${t.cls} ${telemetry.starClass}
+${t.radius} ${telemetry.starRadius}
+${t.mass} ${telemetry.starMass.toExponential(2)}
+${t.bodies} ${telemetry.exploredPlanets.length} / ${telemetry.totalPlanets}
 
 ${telemetry.exploredPlanets
   .map(
     (p) =>
-      `  BODY: ${p.name}
-  TYPE: ${p.description}
-  ATMO: ${p.atmosphere}
- FAUNA: ${p.fauna}
- FLORA: ${p.flora}`
+      `${t.body} ${p.name}
+${t.type} ${p.description}
+${t.atmo} ${p.atmosphere}
+${t.fauna} ${p.fauna}
+${t.flora} ${p.flora}`
   )
   .join('\n\n')}`}
             </pre>
@@ -538,12 +538,12 @@ ${telemetry.exploredPlanets
             <div className="hidden md:block pointer-events-none">
               {!dreamMode && (
                 <p className="font-mono text-[11px] text-[#A7A7CA]/70 tracking-wide tabular-nums">
-                  Drag anywhere to fly · WASD / Arrows + Space · Wheel to zoom ({telemetry.cameraZoom.toFixed(2)}x)
+                  {fill(t.hintFly, { zoom: telemetry.cameraZoom.toFixed(2) })}
                 </p>
               )}
               {dreamMode && (
                 <p className="font-mono text-[11px] text-[#B7B7FF]/80 tracking-wide">
-                  DREAM SCREENSAVER ACTIVE · CLICK OR PRESS ESC TO EXIT
+                  {t.hintDream}
                 </p>
               )}
             </div>
@@ -563,14 +563,14 @@ ${telemetry.exploredPlanets
                   <pre className="font-mono text-xs leading-[1.25] tracking-[0.06em] text-[#B7B7FF] tabular-nums whitespace-pre">
 {`${
   telemetry.landingPlanetName
-    ? `LND: ${telemetry.landingPlanetName}\nJOB: ${telemetry.landingActivity}`
+    ? `${t.lnd} ${telemetry.landingPlanetName}\n${t.job} ${telemetry.landingActivity}`
     : telemetry.altToClosest !== null
-    ? `ALT: ${telemetry.altToClosest}`
-    : 'STS: IN FLIGHT'
+    ? `${t.alt} ${telemetry.altToClosest}`
+    : t.inFlight
 }
-THR: ${telemetry.thrustPct}%
-POS: ${telemetry.posStr}
-VEL: ${telemetry.vel}`}
+${t.thr} ${telemetry.thrustPct}%
+${t.pos} ${telemetry.posStr}
+${t.vel} ${telemetry.vel}`}
                   </pre>
                 </div>
 
@@ -580,33 +580,33 @@ VEL: ${telemetry.vel}`}
                     <button
                       type="button"
                       onClick={cycleSeed}
-                      title="Cycle seed mode (Daily / Evergreen / Fixed 5038)"
+                      title={t.seedTitle}
                       className="min-h-[40px] px-3 py-2 font-mono text-xs tracking-wider text-[#B7B7FF] border border-[#B7B7FF]/60 hover:border-[#B7B7FF] bg-[#16161D]/80 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      SEED:{seedType.toUpperCase()}
+                      {fill(t.seedBtn, { seed: seedType.toUpperCase() })}
                     </button>
                     {seedType === 'Evergreen' && (
                       <button
                         type="button"
                         onClick={generateNewRandomSystem}
-                        title="Generate another random star system"
+                        title={t.warpNewTitle}
                         className="min-h-[40px] px-3 py-2 font-mono text-xs tracking-wider text-[#B7B7FF] border border-[#B7B7FF]/60 hover:border-[#B7B7FF] bg-[#16161D]/80 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                       >
-                        WARP NEW
+                        {t.warpNew}
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={toggleDynamicZoom}
                       aria-pressed={dynamicZoom}
-                      title="Toggle Dynamic Zoom (auto zooms in near planets)"
+                      title={t.dynZoomTitle}
                       className={`min-h-[40px] px-3 py-2 font-mono text-xs tracking-wider border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                         dynamicZoom
                           ? 'bg-[#292936] text-white border-[#B7B7FF]'
                           : 'bg-transparent text-[#B7B7FF] border-[#B7B7FF]/60 hover:border-[#B7B7FF]'
                       }`}
                     >
-                      DYN ZOOM
+                      {t.dynZoom}
                     </button>
                     <button
                       type="button"
@@ -618,7 +618,7 @@ VEL: ${telemetry.vel}`}
                           : 'bg-transparent text-[#B7B7FF] border-[#B7B7FF] hover:bg-[#4285F4]/20'
                       }`}
                     >
-                      AUTO
+                      {t.auto}
                     </button>
                   </div>
                 )}

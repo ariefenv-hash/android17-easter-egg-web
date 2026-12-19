@@ -87,22 +87,57 @@
       "detail": ""
     },
     {
-      "name": "About Phone 三连击解锁",
+      "name": "Web Audio 合成层已整体移除",
       "pass": true,
       "detail": ""
     },
     {
-      "name": "About Phone 无 android17-qpr2 未核验声明",
+      "name": "静音按钮与音频/手机图标已移除",
       "pass": true,
       "detail": ""
     },
     {
-      "name": "静音使用 masterGain 统一控制",
+      "name": "About Phone 三连击模拟器已移除",
       "pass": true,
       "detail": ""
     },
     {
-      "name": "warp 音频链释放全部节点",
+      "name": "顶栏只留阶段跳转与语言切换",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "中英文字典与切换存在",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "默认英文逐字等于原版",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "中文只换 UI 标识，数据表保持原样",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "两阶段消费 UI 字典并持久化偏好",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "视口裁剪与大圆等价近似就位",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "warp 进度 15Hz + 静态 SVG 引用",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "HDR 闪白改独立合成层",
       "pass": true,
       "detail": ""
     },
@@ -157,6 +192,6 @@
       "detail": ""
     }
   ],
-  "passed": 31,
-  "total": 31
+  "passed": 38,
+  "total": 38
 }

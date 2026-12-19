@@ -1,9 +1,8 @@
-import { useState, useCallback } from 'react';
-import { Volume2, VolumeX, Smartphone, Sparkles, Compass, Monitor } from './components/Icons';
+import { useState, useCallback, useEffect } from 'react';
+import { Sparkles, Compass, Monitor } from './components/Icons';
 import { PlatLogoStage, PlatLogoPhase } from './components/PlatLogoStage';
 import { LandroidStage } from './components/LandroidStage';
-import { AboutPhoneModal } from './components/AboutPhoneModal';
-import { soundEngine } from './audio/soundEngine';
+import { Lang, UI, readLang, writeLang } from './data/i18n';
 
 type AppStage = 'HEPTADECAGRAM' | 'PLATLOGO' | 'LANDROID';
 
@@ -14,20 +13,24 @@ export default function App() {
   // warp hold (e.g. holding Space to skip the star puzzle).
   const [platLogoEntry, setPlatLogoEntry] = useState<PlatLogoPhase>('HEPTADECAGRAM');
   const [dreamMode, setDreamMode] = useState(false);
-  const [showAboutPhone, setShowAboutPhone] = useState(false);
-  const [muted, setMuted] = useState(false);
+  const [lang, setLang] = useState<Lang>(readLang);
   const [stageResetKey, setStageResetKey] = useState(0);
 
-  const toggleMute = useCallback(() => {
-    setMuted((prev) => {
-      const next = !prev;
-      soundEngine.setMuted(next);
+  const t = UI[lang];
+
+  useEffect(() => {
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  }, [lang]);
+
+  const toggleLang = useCallback(() => {
+    setLang((prev) => {
+      const next: Lang = prev === 'en' ? 'zh' : 'en';
+      writeLang(next);
       return next;
     });
   }, []);
 
   const jumpToStage = useCallback((nextStage: AppStage, enableDream = false) => {
-    soundEngine.stopWarp();
     setDreamMode(enableDream);
     setStage(nextStage);
     if (nextStage !== 'LANDROID') {
@@ -65,7 +68,7 @@ export default function App() {
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>17 Stars</span>
+            <span>{t.stars}</span>
           </button>
 
           <button
@@ -77,7 +80,7 @@ export default function App() {
                 : 'text-[#A7A7CA] hover:text-white hover:bg-white/5'
             }`}
           >
-            Planet 17
+            {t.planet}
           </button>
 
           <button
@@ -90,39 +93,32 @@ export default function App() {
             }`}
           >
             <Compass className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Landroid</span>
+            <span>{t.landroid}</span>
           </button>
 
           <button
             type="button"
             onClick={() => jumpToStage('LANDROID', true)}
-            title="Launch DreamUniverse ambient screensaver mode"
+            title={t.dreamTitle}
             className="min-h-[36px] px-2.5 py-1.5 rounded-md font-mono text-xs text-[#A7A7CA] hover:text-white hover:bg-white/5 transition-colors cursor-pointer whitespace-nowrap shrink-0 hidden sm:flex items-center gap-1.5"
           >
             <Monitor className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Dream</span>
+            <span>{t.dream}</span>
           </button>
 
           <div className="w-px h-5 bg-[#3C3C4F]" aria-hidden="true" />
 
+          {/* 唯一一处非原版修改：界面标识的中英文切换（默认 en = 原版全英文） */}
           <button
             type="button"
-            onClick={() => setShowAboutPhone(true)}
-            title="Open Settings > About Phone (Android 17) simulator"
-            aria-label="Open Settings About Phone simulator"
-            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-md text-[#A7A7CA] hover:text-white hover:bg-white/5 transition-colors cursor-pointer shrink-0"
+            data-lang-toggle="true"
+            onClick={toggleLang}
+            title={t.langTitle}
+            aria-label={t.langTitle}
+            aria-pressed={lang === 'zh'}
+            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-md font-mono text-xs text-[#A7A7CA] hover:text-white hover:bg-white/5 transition-colors cursor-pointer shrink-0"
           >
-            <Smartphone className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleMute}
-            title={muted ? 'Unmute audio' : 'Mute audio'}
-            aria-label={muted ? 'Unmute audio' : 'Mute audio'}
-            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-md text-[#A7A7CA] hover:text-white hover:bg-white/5 transition-colors cursor-pointer shrink-0"
-          >
-            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            {t.langButton}
           </button>
         </header>
       )}
@@ -131,26 +127,17 @@ export default function App() {
       {stage === 'LANDROID' ? (
         <LandroidStage
           key={`landroid-${stageResetKey}`}
+          lang={lang}
           dreamMode={dreamMode}
           onExitDream={handleExitDream}
         />
       ) : (
         <PlatLogoStage
           key={`platlogo-${stageResetKey}`}
+          lang={lang}
           initialPhase={platLogoEntry}
           onPhaseChange={handlePlatLogoPhaseChange}
           onLaunchLandroid={handleLaunchLandroid}
-        />
-      )}
-
-      {/* About Phone Settings Tap Trigger Modal */}
-      {showAboutPhone && (
-        <AboutPhoneModal
-          onClose={() => setShowAboutPhone(false)}
-          onUnlockPlatLogo={() => {
-            setShowAboutPhone(false);
-            jumpToStage('HEPTADECAGRAM');
-          }}
         />
       )}
     </main>
