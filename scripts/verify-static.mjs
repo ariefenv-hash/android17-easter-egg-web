@@ -88,8 +88,20 @@ ok('中英文字典与切换存在',
 ok('默认英文逐字等于原版',
   i18n.includes("stars: '17 Stars'") && i18n.includes("inFlight: 'STS: IN FLIGHT'") &&
   i18n.includes("hintDrag: 'Drag across all 17 stars and close the loop · Space to skip'"));
+const enBlock = i18n.split('  en: {')[1].split('  },\n  zh: {')[0];
+const zhBlock = i18n.split('  zh: {')[1].split('  },\n};')[0];
+const keys = (b) => [...b.matchAll(/^\s*(\w+): '/gm)].map((m) => m[1]);
 ok('中文只换 UI 标识，数据表保持原样',
-  i18n.includes('不触碰') && !/CONSTELLATIONS|ACTIVITIES|PLANET_DESCRIPTORS/.test(i18n));
+  !/CONSTELLATIONS|ACTIVITIES|PLANET_DESCRIPTORS|LIFE_DESCRIPTORS|STAR_SUFFIXES/.test(i18n) &&
+  exists('src/data/landroidStrings.ts') && strings.includes('PLANET_DESCRIPTORS') &&
+  !/[\u4e00-\u9fff]/.test(strings));
+ok('en / zh 键集合严格一致',
+  JSON.stringify(keys(enBlock)) === JSON.stringify(keys(zhBlock)) && keys(enBlock).length >= 40,
+  JSON.stringify([keys(enBlock).length, keys(zhBlock).length]));
+ok('等价近似前提：Star.pos 恒为零点（引力场 world/局部坐标一致）',
+  universe.includes('this.pos = { ...Vec2Zero };') && universe.includes('public override update(_sim: Simulator, dt: number): void {\n    this.anim += dt;'));
+ok('旋转上下文的切线近似已补偿',
+  renderer.includes('Math.atan2(n.y - wy, n.x - wx) - rot') && renderer.includes('(autopilot.universe.now * PI2) / 10'));
 ok('两阶段消费 UI 字典并持久化偏好',
   platLogo.includes('UI[lang]') && landroid.includes('UI[lang]') && i18n.includes('android17.egg.lang'));
 
@@ -99,6 +111,10 @@ ok('视口裁剪与大圆等价近似就位',
   renderer.includes('BIG_CIRCLE_PX') && renderer.includes('circlePath'));
 ok('warp 进度 15Hz + 静态 SVG 引用', platLogo.includes('lastProgressTs') && platLogo.includes('useMemo'));
 ok('HDR 闪白改独立合成层', platLogo.includes('flashRef') && platLogo.includes('style.opacity = inWarp'));
+ok('Spark 视口判定为保守包围盒（不误切跨界尾迹/光环）',
+  renderer.includes('Math.min(spark.opos.x, spark.pos.x)') &&
+  renderer.includes('Math.max(spark.opos.x, spark.pos.x)') &&
+  !renderer.includes('spark.pos.x < vb.left'));
 
 // ---- Landroid physics / seeds / renderer --------------------------------
 const universeConstants = [

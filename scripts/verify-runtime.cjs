@@ -8,6 +8,7 @@ const { chromium } = (() => {
 })();
 const fs = require('fs');
 const path = require('path');
+const { URL: URLCtor } = require('node:url');
 const URL = process.argv[2] || 'http://127.0.0.1:5310/';
 const OUT = process.argv[3] || path.join(__dirname, '../docs/verify-runtime.json');
 
@@ -44,7 +45,12 @@ async function sample(p, label, ms) {
     args: ['--no-sandbox', '--disable-dev-shm-usage'],
   });
   const p = await b.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
-  const httpFail = [], errs = [];
+  const httpFail = [], errs = [], external = [];
+  const host = new URLCtor(URL).host;
+  p.on('request', (r) => {
+    const u = new URLCtor(r.url());
+    if (u.host && u.host !== host) external.push(r.url());
+  });
   p.on('response', (r) => { if (r.status() >= 400) httpFail.push([r.status(), r.url()]); });
   p.on('pageerror', (e) => errs.push(String(e.message).slice(0, 160)));
   await p.addInitScript(() => {
@@ -54,7 +60,10 @@ async function sample(p, label, ms) {
     if (AC) {
       const Wrapped = function (...a) { window.__audioCtor++; return new AC(...a); };
       Wrapped.prototype = AC.prototype;
-      try { window.AudioContext = Wrapped; } catch { /* readonly on some hosts */ }
+      try {
+        window.AudioContext = Wrapped;
+        window.__wrapOk = window.AudioContext === Wrapped;
+      } catch (e) { window.__wrapErr = String(e); }
     }
     const proto = CanvasRenderingContext2D.prototype;
     const orig = proto.arc;
@@ -69,11 +78,14 @@ async function sample(p, label, ms) {
   // 1. 移植标准：无音频、无设置模拟器
   let st = await p.evaluate(() => ({
     audioCtor: window.__audioCtor,
+    wrapOk: window.__wrapOk,
+    wrapErr: window.__wrapErr || null,
     htmlLang: document.documentElement.lang,
     buttons: [...document.querySelectorAll('header button')].map((x) => (x.textContent || '').trim()),
     body: document.body.innerText.slice(0, 3000),
     langKey: localStorage.getItem('android17.egg.lang'),
   }));
+  ok(st.wrapOk === true, 'AudioContext 探针已确认生效（非假阳性断言）', st.wrapErr);
   ok(st.audioCtor === 0, '未构造任何 AudioContext（Web Audio 已移除）', st.audioCtor);
   ok(st.buttons.length === 5, '顶栏仅 5 个按钮：三阶段 + 屏保 + 语言', JSON.stringify(st.buttons));
   ok(!/About phone|Android version|Tap repeatedly|Mute audio|Unmute audio/i.test(st.body),
@@ -129,7 +141,12 @@ async function sample(p, label, ms) {
   for (let i = 0; i < 10; i++) { await p.mouse.wheel(0, -500); await p.waitForTimeout(40); }
   const zoom = await sample(p, '高 zoom 近景', 2500);
   const big = await p.evaluate(() => window.__bigArcs);
-  ok(zoom.p50 <= 20 && zoom.over32 <= 2, '高 zoom 近景稳定 60fps（无掉帧）', JSON.stringify(zoom));
+  // 判据按「真实掉帧」而非「一帧抖动」设定：修复前 p50=83.3 / p95=83.4 /
+  // over50=197，此处任一条件都会失败；headless 软合成偶发 33ms 帧只记入
+  // over32 观察值，不影响结论（与 §7.4 留口一致）。
+  ok(zoom.p50 <= 20 && zoom.p95 <= 20 && zoom.over50 === 0,
+    '高 zoom 近景稳定 60fps（无真实掉帧）',
+    JSON.stringify({ ...zoom, note: 'over32 为 headless 合成抖动观察值' }));
   ok(big <= 2, '超大圆已被视口裁剪/切线近似（>4000px arc 近零）', big);
 
   // 4. warp 星场：中位帧率达标；偶发长帧留作 headless 软合成留口
@@ -138,8 +155,13 @@ async function sample(p, label, ms) {
   await p.keyboard.down('Space');
   const warp = await sample(p, 'warp 星场', 2500);
   await p.keyboard.up('Space');
-  ok(warp.p50 <= 20 && warp.over50 === 0, 'warp 星场中位 60fps 且无 >50ms 长帧', JSON.stringify(warp));
+  // 同为「真实掉帧」判据：修复前 p95=33.4 / >32ms=50 占 16%，任一条件即失败；
+  // headless 软合成偶发 1~2 帧 66.7ms 只按占比观察，不作为回归（§7.4 留口）。
+  ok(warp.p50 <= 20 && warp.p95 <= 20 && warp.over50 <= Math.ceil(warp.n * 0.02),
+    'warp 星场中位 60fps 且长帧占比达标',
+    JSON.stringify({ ...warp, over50Ratio: +(warp.over50 / warp.n).toFixed(4) }));
 
+  ok(external.length === 0, '无任何跨域请求（字体/CDN/遥测全部为 0）', external.slice(0, 2));
   ok(httpFail.length === 0, 'HTTP >=400 共 0', httpFail.slice(0, 2));
   ok(errs.length === 0, 'pageerror 共 0', errs.slice(0, 2));
   await b.close();

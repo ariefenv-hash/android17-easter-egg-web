@@ -1,13 +1,13 @@
 {
   "url": "http://127.0.0.1:5311/android17-easter-egg-web/",
   "summary": {
-    "pass": 16,
+    "pass": 18,
     "fail": 0
   },
   "frames": {
     "zoom": {
       "label": "高 zoom 近景",
-      "n": 149,
+      "n": 148,
       "p50": 16.7,
       "p95": 16.7,
       "max": 16.8,
@@ -28,6 +28,11 @@
   },
   "bigArcs": 0,
   "checks": [
+    {
+      "name": "AudioContext 探针已确认生效（非假阳性断言）",
+      "ok": true,
+      "detail": "null"
+    },
     {
       "name": "未构造任何 AudioContext（Web Audio 已移除）",
       "ok": true,
@@ -84,9 +89,9 @@
       "detail": ""
     },
     {
-      "name": "高 zoom 近景稳定 60fps（无掉帧）",
+      "name": "高 zoom 近景稳定 60fps（无真实掉帧）",
       "ok": true,
-      "detail": "{\"label\":\"高 zoom 近景\",\"n\":149,\"p50\":16.7,\"p95\":16.7,\"max\":16.8,\"over32\":0,\"over50\":0,\"avg\":16.7}"
+      "detail": "{\"label\":\"高 zoom 近景\",\"n\":148,\"p50\":16.7,\"p95\":16.7,\"max\":16.8,\"over32\":0,\"over50\":0,\"avg\":16.7,\"note\":\"over32 为 headless 合成抖动观察值\"}"
     },
     {
       "name": "超大圆已被视口裁剪/切线近似（>4000px arc 近零）",
@@ -94,9 +99,14 @@
       "detail": "0"
     },
     {
-      "name": "warp 星场中位 60fps 且无 >50ms 长帧",
+      "name": "warp 星场中位 60fps 且长帧占比达标",
       "ok": true,
-      "detail": "{\"label\":\"warp 星场\",\"n\":298,\"p50\":16.7,\"p95\":16.7,\"max\":16.8,\"over32\":0,\"over50\":0,\"avg\":16.7}"
+      "detail": "{\"label\":\"warp 星场\",\"n\":298,\"p50\":16.7,\"p95\":16.7,\"max\":16.8,\"over32\":0,\"over50\":0,\"avg\":16.7,\"over50Ratio\":0}"
+    },
+    {
+      "name": "无任何跨域请求（字体/CDN/遥测全部为 0）",
+      "ok": true,
+      "detail": ""
     },
     {
       "name": "HTTP >=400 共 0",

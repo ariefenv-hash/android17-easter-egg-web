@@ -122,6 +122,21 @@
       "detail": ""
     },
     {
+      "name": "en / zh 键集合严格一致",
+      "pass": true,
+      "detail": "[42,42]"
+    },
+    {
+      "name": "等价近似前提：Star.pos 恒为零点（引力场 world/局部坐标一致）",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "旋转上下文的切线近似已补偿",
+      "pass": true,
+      "detail": ""
+    },
+    {
       "name": "两阶段消费 UI 字典并持久化偏好",
       "pass": true,
       "detail": ""
@@ -138,6 +153,11 @@
     },
     {
       "name": "HDR 闪白改独立合成层",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Spark 视口判定为保守包围盒（不误切跨界尾迹/光环）",
       "pass": true,
       "detail": ""
     },
@@ -192,6 +212,6 @@
       "detail": ""
     }
   ],
-  "passed": 38,
-  "total": 38
+  "passed": 42,
+  "total": 42
 }

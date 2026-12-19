@@ -98,12 +98,12 @@
 - 二次贝塞尔替代 `PathEffect.cornerPathEffect(200f)`。
 - 连续路径替代 `drawPoints(PointMode.Lines)`（`SIMPLE_TRACK_DRAWING=true`）。
 - 星空 warp 的 `Float32Array` 尾迹切片为 Canvas 2D 等价重写，数值同源。
-- **视口裁剪 / 大圆切线近似**（第 7 节）：`circleMayBeVisible` / `discIntersectsView` / `discCoversView` 只剔除确定不可见者；屏幕半径 > 4096px 的圆在视口内用一段切线代替（曲率误差 < 1px 级）。AOSP 由 GPU 硬件裁剪，Canvas 2D 若不裁剪会为半径 10⁶px 的圆生成完整路径。
+- **视口裁剪 / 大圆切线近似**（第 7 节）：`circleMayBeVisible` / `discIntersectsView` / `discCoversView` 只剔除确定不可见者；屏幕半径 > 4096px 的圆在视口内用一段切线代替（曲率误差 < 1px 级）。AOSP 由 GPU 硬件裁剪，Canvas 2D 若不裁剪会为半径 10⁶px 的圆生成完整路径。切线角对已 `rotate(rot)` 的上下文做 `-rot` 补偿；等价前提 `Star.pos` 恒为 `(0,0)`（world 与局部坐标一致），两条均已纳入静态断言。
 - warp 星点：每 plane 的 32 个 `fillRect` 合并为一次 `rect()+fill()`；HDR 白色覆盖由独立合成层 `opacity` 承载，替代每帧全屏 alpha `fillRect`。光栅结果等价。
 
 ## 6. 自动核对
 
-`npm run verify:static` 对模板排除、PlatLogo 常量、Universe 常量全量、13 张字符串表、95 条 Logo path、10 张纹理，以及「无 Web Audio / 无 About Phone 模拟器 / 中文仅作用于标识 / 视口裁剪」做 **38 项静态断言**，结果写入 `docs/verify-static.json`。`npm run verify:runtime` 用真 Chrome + Playwright 做 **16 项运行时断言**（音频构造数、语言切换与持久化、帧时分布、超大圆计数、外链与 pageerror），结果写入 `docs/verify-runtime.json`。`npm run lint` 执行 `tsc --noEmit`，`npm run build` 执行 Vite 生产构建。
+`npm run verify:static` 对模板排除、PlatLogo 常量、Universe 常量全量、13 张字符串表、95 条 Logo path、10 张纹理，以及「无 Web Audio / 无 About Phone 模拟器 / 中文仅作用于标识 / 视口裁剪」做 **42 项静态断言**，结果写入 `docs/verify-static.json`。`npm run verify:runtime` 用真 Chrome + Playwright 做 **18 项运行时断言**（AudioContext 探针生效自检、语言切换与持久化、帧时分布、超大圆计数、跨域请求与 pageerror），结果写入 `docs/verify-runtime.json`。`npm run lint` 执行 `tsc --noEmit`，`npm run build` 执行 Vite 生产构建。
 
 
 ## 7. 回归移植标准与掉帧修复（2026-12-20）
@@ -111,6 +111,8 @@
 ### 7.1 为什么网页端比原版吃力：取证
 
 真 Chrome 153 + Playwright，1280×800 / DPR 1，注入 rAF 采样器与 `CanvasRenderingContext2D.prototype.arc` 计数，五个场景各采 2.5–6 s：
+
+单次代表性采样（帧数随采样时长略变）：
 
 | 场景 | 修复前 p50 / p95 | 修复前 >32ms | 修复后 p50 / p95 | 修复后 >32ms |
 | --- | --- | --- | --- | --- |
@@ -127,7 +129,7 @@ CPU profile 显示修复前 `(program)` 占 2998 hits（Canvas 光栅化在渲�
 ### 7.2 修法（等价绘制，不改真源数值）
 
 - `renderer.ts` 新增 `ViewBounds` 与三个判定：只剔除「确定不可见」的圆/圆盘；完全覆盖视口的圆盘只填视口矩形（穿太阳时等价且省百万像素圆）；视口内曲率极小的巨大圆用一段切线近似（误差 < 1px 级）。
-- 纹理 `Path2D` 叠加视口矩形 `clip()`；`Spark` 先做点-视口判定；行星本体/边框/星形光晕都加可见性判定。
+- 纹理 `Path2D` 叠加视口矩形 `clip()`；`Spark` 用**保守包围盒**判定（覆盖 `opos→pos` 线段与 DOT/RING 半径，不误切跨越视口边界的尾迹与光环）；行星本体/边框/星形光晕都加可见性判定。
 - `PlatLogoStage` 的 warp 进度由每帧 `setState` 节流到 ~15Hz，95 条 Logo path 抽成 `useMemo` 稳定引用；星点按 plane 合并 path fill；HDR 闪白改合成层。
 - **未改**：`universe.ts` 全部物理常量、13 张 Namer 数据表、95 条 platlogo path、10 张纹理、`TRACK_LENGTH=10_000` 的轨迹绘制、DPR 上限、相机与 autopilot 算法。
 
@@ -135,10 +137,30 @@ CPU profile 显示修复前 `(program)` 占 2998 hits（Canvas 光栅化在渲�
 
 - 删除 `src/audio/soundEngine.ts` 与全部调用/静音按钮/音频图标：AOSP 彩蛋没有这层 Web Audio 合成反馈，听到的 D4 升调、65/48Hz warp 振荡、五音完成音等均非原版声效。
 - 删除 `src/components/AboutPhoneModal.tsx` 与其三连击解锁：本站不是「设置」App，打开即是游戏主体（十七星 → 行星 17 → Landroid），不需要仿手机点版本号。
-- 唯一保留的偏离：`src/data/i18n.ts` 的中英文标识切换。原版全英文，默认 `en` 与原移植稿文案逐字一致；中文只作用于 UI 标识/提示，不动程序化内容与数值。偏好存 `android17.egg.lang`，`document.documentElement.lang` 同步。
+- 唯一保留的偏离：`src/data/i18n.ts` 的中英文标识切换。原版全英文，默认 `en` 与原移植稿文案逐字一致（29 项字典值已逐字回比 `dd013b8` 源码）；`zh` 只作用于 UI 标识/提示与 HUD 标签列名，**autopilot 程序化遥测行、Namer 数据表、星系名、物理数值**一律不动。偏好存 `android17.egg.lang`，`document.documentElement.lang` 同步。
 
 ### 7.4 留口
 
-- warp 星场偶发 33ms 长帧在 headless SwiftShader 软合成下多次复跑波动于 0~68/298，p50 始终 16.7ms 且无 >50ms 帧；`fillRect` 已从 20018/3s 降到 144/3s，JS 侧无热点，判断为合成管线抖动，真机需实测。
+- warp 星场偶发 33ms 长帧在 headless SwiftShader 软合成下多次复跑波动于 0~68/298，p50 始终 16.7ms、p95 恒定 16.7~16.8ms；>50ms 帧偶发 0~2 / 290（占比 <1%）；`fillRect` 已从 20018/3s 降到 144/3s，JS 侧无热点，判断为合成管线抖动，真机需实测。高 zoom 场景同样偶发 0~4 个 33ms 帧，故运行时闸门按 **p50 / p95 / 长帧占比（>50ms ≤2%、>32ms 作观察值）** 判定「真实掉帧」（修复前 p50=83.3、p95=83.4、>50ms=197，任一条件即失败），`over32` / `over50` 仅作观察值记录，不放水也不误报。
 - 大圆切线近似是 Canvas 2D 的等价绘制选择，不等于在 Web 端实现 AOSP 的 GPU shape drawable；半径阈值 4096px 为本仓实测口径，非 AOSP 常量。
 - 原版流程核对表（§1 第 1 行「Settings → About phone → 三连击」）描述的是 **AOSP 真源入口**，保留不动；本站只是不复刻这层手机设置外壳。
+
+
+## 8. 真实性与忠实性复核（2026-12-20 收尾审查）
+
+以 `md3e-aosp-sources` 仓库的 `aosp17/easter_egg_source/` 真源副本逐项交叉核对，而非只跑自证闸门：
+
+| 项目 | 真源 | 移植稿 | 结论 |
+| --- | --- | --- | --- |
+| `platlogo.xml` `android:pathData` | 95 条 | `platlogoData.ts` 95 条 | **逐值一致**（含顺序、空格归一化后逐条比对） |
+| `landroid_strings.xml` 13 张 `string-array` | 32/50/86/50/22/36/12/20/27/10/12/5/31 条 | `landroidStrings.ts` 同名 13 表 | **逐值一致**（`STAR_SUFFIXES_RARE` 的 `\u201c/\u201d` 是 TS 转义，运行时值等于真源 `“Trey”`） |
+| `Universe.kt` / `Physics.kt` 16 个常量 | `UNIVERSE_RANGE=200_000f`、`GRAVITATION=1e-2f`、`KEPLER_CONSTANT=50f`、`CRAFT_SPEED_LIMIT=5_000f`、`TRACK_LENGTH=10_000`、`TIME_SCALE=1f` … | `src/engine/universe.ts` | 全量命中 |
+| `PlatLogoActivity.java` 常量 | `LAUNCH_TIME=5000L`、`MIN_WARP=1f`、`MAX_WARP=16f`、`NUM_STARS=128`、`NUM_PLANES=4`、`ROTATION=45`、`MAX_DOTS=17`、起飞 `+1000L` | `PlatLogoStage.tsx` | 全量命中（`EXTRA_HOLD_TIME=1000` 为等价抽取） |
+| `VisibleUniverse.kt` 绘制口径 | `DRAW_ORBITS/…=true`、`STAR_POINTS=SDK_INT`（A17=37）、`radius+80/+250` 与 `+20/+200` 双层星、`cornerPathEffect(200f)`、15 边形 autopilot | `renderer.ts` | 口径一致；二次贝塞尔近似已在 §5.3 显式标注 |
+| `drawStar` 内 `translate(star.pos)` 后仍以 `planet.pos` 为圆心画引力场 | 真源 `translate(star.pos.x, star.pos.y) { drawGravitationalField(star, now) }` | 移植稿同构 | **忠实复刻**；`Star.pos` 恒为 `Vec2Zero`，2 倍偏移无实际影响，非本轮引入 |
+
+复核同时确认：本轮 diff 未改动任何真源常量、13 张表、95 条 path、10 张纹理；新增的 `BIG_CIRCLE_PX=4096`、15Hz 节流、切线近似均为 Web 层等价绘制口径，已在 §5.3 / §7.4 显式标注为非 AOSP 常量。
+
+**审查中修正 1 处等价性偏差**：`drawSpark` 初版视口裁剪只判断 `spark.pos` 单点，会误剔除 `opos→pos` 线段跨视口、DOT/RING 半径跨界的火花；改为保守包围盒判定（含 `ringR` 与 `size/zoom` 余量），并补入静态闸门第 42 项。修正后 `lint` 0 错、静态 **42/42**、真 Chrome 运行时 **18/18** 连续三次复跑全绿，高 zoom 近景 `p50=16.7 / p95=16.8 / over50=0`、超大圆计数 0。
+
+**结论**：真源对齐与移植忠实性无遗留问题，唯一偏离仍是用户指定的中英文标识切换（§7.3）。

@@ -98,12 +98,15 @@ export function discCoversView(cx: number, cy: number, r: number, vb: ViewBounds
  */
 function circlePath(
   ctx: CanvasRenderingContext2D,
-  wx: number, wy: number, ox: number, oy: number, r: number, vb: ViewBounds
+  wx: number, wy: number, ox: number, oy: number, r: number,
+  vb: ViewBounds, rot = 0
 ) {
   ctx.beginPath();
   if (r * vb.zoom > BIG_CIRCLE_PX) {
     const n = nearestInView(wx, wy, vb);
-    const theta = Math.atan2(n.y - wy, n.x - wx);
+    // 若当前上下文已 rotate(rot)，局部切线角需反向补偿，保证 world 方向
+    // 仍是垂直于「圆心 → 视口最近点」的真实圆切线（等价近似的前提）。
+    const theta = Math.atan2(n.y - wy, n.x - wx) - rot;
     const px = ox + r * Math.cos(theta);
     const py = oy + r * Math.sin(theta);
     const dx = -Math.sin(theta), dy = Math.cos(theta);
@@ -362,8 +365,16 @@ function drawLanding(ctx: CanvasRenderingContext2D, landing: Landing, zoom: numb
 
 function drawSpark(ctx: CanvasRenderingContext2D, spark: Spark, zoom: number, vb: ViewBounds) {
   if (spark.fuse.lifetime < 0) return;
-  if (spark.pos.x < vb.left || spark.pos.x > vb.right || spark.pos.y < vb.top || spark.pos.y > vb.bottom) return;
+  // 保守包围盒：LINE 由 opos 延伸到 pos，DOT/RING 以 pos 为心但半径可能跨界，
+  // 只看 pos 一个点会误切掉横跨视口边缘的尾迹与光环。这里只剔除整盒在外者。
   const life = 1 - spark.fuse.lifetime / spark.ttl;
+  const ringR = Math.exp(lerp(spark.size, 3 * spark.size, life)) - 1;
+  const pad = Math.max(spark.size, spark.size / zoom, ringR, 4 / vb.zoom);
+  const minX = Math.min(spark.opos.x, spark.pos.x) - pad;
+  const maxX = Math.max(spark.opos.x, spark.pos.x) + pad;
+  const minY = Math.min(spark.opos.y, spark.pos.y) - pad;
+  const maxY = Math.max(spark.opos.y, spark.pos.y) + pad;
+  if (maxX < vb.left || minX > vb.right || maxY < vb.top || minY > vb.bottom) return;
   ctx.save();
   switch (spark.style) {
     case 'LINE':
@@ -396,7 +407,7 @@ function drawSpark(ctx: CanvasRenderingContext2D, spark: Spark, zoom: number, vb
       break;
     case 'RING': {
       const alpha = Math.max(0, 0.25 * (1 - life));
-      const r = Math.exp(lerp(spark.size, 3 * spark.size, life)) - 1;
+      const r = ringR;
       ctx.beginPath();
       ctx.arc(spark.pos.x, spark.pos.y, r, 0, PI2);
       ctx.strokeStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
@@ -443,7 +454,8 @@ function drawAutopilot(ctx: CanvasRenderingContext2D, autopilot: Autopilot, zoom
   // Landing altitude band
   const bandR = target.radius + autopilot.landingAltitude / 2;
   if (circleMayBeVisible(target.pos.x, target.pos.y, bandR, vb)) {
-    circlePath(ctx, target.pos.x, target.pos.y, 0, 0, bandR, vb);
+    circlePath(ctx, target.pos.x, target.pos.y, 0, 0, bandR, vb,
+      (autopilot.universe.now * PI2) / 10);
     ctx.strokeStyle = 'rgba(66, 133, 244, 0.125)';
     ctx.lineWidth = autopilot.landingAltitude;
     ctx.stroke();
