@@ -1,7 +1,7 @@
 {
   "url": "http://127.0.0.1:5311/android17-easter-egg-web/",
   "summary": {
-    "pass": 18,
+    "pass": 26,
     "fail": 0
   },
   "frames": {
@@ -9,7 +9,7 @@
       "label": "高 zoom 近景",
       "n": 148,
       "p50": 16.7,
-      "p95": 16.7,
+      "p95": 16.8,
       "max": 16.8,
       "over32": 0,
       "over50": 0,
@@ -17,9 +17,9 @@
     },
     "warp": {
       "label": "warp 星场",
-      "n": 300,
+      "n": 298,
       "p50": 16.7,
-      "p95": 16.8,
+      "p95": 16.7,
       "max": 16.8,
       "over32": 0,
       "over50": 0,
@@ -39,9 +39,9 @@
       "detail": "0"
     },
     {
-      "name": "顶栏仅 5 个按钮：三阶段 + 屏保 + 语言",
+      "name": "顶栏 6 个按钮：三阶段 + 屏保 + 提示开关 + 语言",
       "ok": true,
-      "detail": "[\"17 Stars\",\"Planet 17\",\"Landroid\",\"Dream\",\"中\"]"
+      "detail": "[\"17 Stars\",\"Planet 17\",\"Landroid\",\"Dream\",\"\",\"中\"]"
     },
     {
       "name": "无 About Phone 三连击与静音入口",
@@ -91,7 +91,7 @@
     {
       "name": "高 zoom 近景稳定 60fps（无真实掉帧）",
       "ok": true,
-      "detail": "{\"label\":\"高 zoom 近景\",\"n\":148,\"p50\":16.7,\"p95\":16.7,\"max\":16.8,\"over32\":0,\"over50\":0,\"avg\":16.7,\"note\":\"over32 为 headless 合成抖动观察值\"}"
+      "detail": "{\"label\":\"高 zoom 近景\",\"n\":148,\"p50\":16.7,\"p95\":16.8,\"max\":16.8,\"over32\":0,\"over50\":0,\"avg\":16.7,\"note\":\"over32 为 headless 合成抖动观察值\"}"
     },
     {
       "name": "超大圆已被视口裁剪/切线近似（>4000px arc 近零）",
@@ -101,7 +101,47 @@
     {
       "name": "warp 星场中位 60fps 且长帧占比达标",
       "ok": true,
-      "detail": "{\"label\":\"warp 星场\",\"n\":300,\"p50\":16.7,\"p95\":16.8,\"max\":16.8,\"over32\":0,\"over50\":0,\"avg\":16.7,\"over50Ratio\":0}"
+      "detail": "{\"label\":\"warp 星场\",\"n\":298,\"p50\":16.7,\"p95\":16.7,\"max\":16.8,\"over32\":0,\"over50\":0,\"avg\":16.7,\"over50Ratio\":0}"
+    },
+    {
+      "name": "十七星画布铺满视口（真源 Drawable bounds 同构）",
+      "ok": true,
+      "detail": "{\"x\":0,\"y\":0,\"width\":1280,\"height\":800}"
+    },
+    {
+      "name": "星环视觉尺寸与位置不变（圆盘半径仍 270）",
+      "ok": true,
+      "detail": "{\"inside\":[0,0,0,255],\"outside\":[0,0,0,0],\"center\":[0,0,0,255]}"
+    },
+    {
+      "name": "拖到屏幕边缘时连线端点同步到视口边缘（不再中途截断）",
+      "ok": true,
+      "detail": "{\"maxX\":1279,\"maxY\":790,\"n\":34}"
+    },
+    {
+      "name": "右缘 24px 内确有紫色连线像素（视觉层面未截断）",
+      "ok": true,
+      "detail": "296"
+    },
+    {
+      "name": "默认显示底部提示（保持既有可见状态）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "关提示：底部文字消失 + 本地存储 + aria-pressed 同步",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "提示开关偏好刷新后保持",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "再点开：提示恢复",
+      "ok": true,
+      "detail": ""
     },
     {
       "name": "无任何跨域请求（字体/CDN/遥测全部为 0）",
@@ -119,5 +159,5 @@
       "detail": ""
     }
   ],
-  "note": "无 Web Audio / 无 About Phone 模拟器 / 中文仅作用于 UI 标识 / 高 zoom 掉帧已修复"
+  "note": "无 Web Audio / 无 About Phone 模拟器 / 中文仅作用于 UI 标识 / 提示开关 / 连线铺满视口 / 高 zoom 掉帧已修复"
 }

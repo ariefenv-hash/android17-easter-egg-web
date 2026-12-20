@@ -1,5 +1,5 @@
 /* 真 Chrome + Playwright 运行时核对（Web Audio 移除 / 无设置模拟器 /
- * 中英文标识切换 / 高 zoom 掉帧修复 / 无外链与错误）。
+ * 中英文标识切换 / 提示开关 / 连线铺满视口 / 高 zoom 掉帧修复 / 无外链与错误）。
  * 用法：node scripts/verify-runtime.cjs [url] [out.json]
  */
 const { chromium } = (() => {
@@ -87,12 +87,12 @@ async function sample(p, label, ms) {
   }));
   ok(st.wrapOk === true, 'AudioContext 探针已确认生效（非假阳性断言）', st.wrapErr);
   ok(st.audioCtor === 0, '未构造任何 AudioContext（Web Audio 已移除）', st.audioCtor);
-  ok(st.buttons.length === 5, '顶栏仅 5 个按钮：三阶段 + 屏保 + 语言', JSON.stringify(st.buttons));
+  ok(st.buttons.length === 6, '顶栏 6 个按钮：三阶段 + 屏保 + 提示开关 + 语言', JSON.stringify(st.buttons));
   ok(!/About phone|Android version|Tap repeatedly|Mute audio|Unmute audio/i.test(st.body),
     '无 About Phone 三连击与静音入口', st.body.slice(0, 80));
   ok(st.htmlLang === 'en' && st.buttons.includes('中'), '默认英文（原版全英文）', st.htmlLang);
 
-  // 2. 中英文标识切换（唯一允许的偏离）
+  // 2. 中英文标识切换（原允许的唯一偏离）
   await p.locator('[data-lang-toggle="true"]').click();
   await p.waitForTimeout(120);
   st = await p.evaluate(() => ({
@@ -161,6 +161,74 @@ async function sample(p, label, ms) {
     'warp 星场中位 60fps 且长帧占比达标',
     JSON.stringify({ ...warp, over50Ratio: +(warp.over50 / warp.n).toFixed(4) }));
 
+  // 5. 十七星画布铺满视口：拖拽到屏幕边缘时紫线不再在 600px 舞台边界截断
+  await p.locator('header button').nth(0).click();
+  await p.waitForTimeout(400);
+  const hepta = p.locator('canvas[aria-label*="Heptadecagram"]');
+  const box = await hepta.boundingBox();
+  ok(box && box.width === 1280 && box.height === 800,
+    '十七星画布铺满视口（真源 Drawable bounds 同构）', JSON.stringify(box));
+  const disc = await p.evaluate(() => {
+    const c = document.querySelector('canvas[aria-label*="Heptadecagram"]');
+    const ctx = c.getContext('2d');
+    const at = (x, y) => [...ctx.getImageData(x, y, 1, 1).data];
+    // 圆盘半径仍为 270（stageSize 600 / 2 * 0.9）：沿水平方向避开 17 颗星，
+    // 内侧取纯黑、外侧取透明，由此确认视觉尺寸与位置未被全屏画布改动。
+    const cx = Math.floor(c.width / 2), cy = Math.floor(c.height / 2);
+    return { inside: at(cx + 260, cy), outside: at(cx + 285, cy), center: at(cx, cy) };
+  });
+  ok(disc.inside[3] === 255 && disc.inside[0] === 0 &&
+     disc.outside[3] === 0 && disc.center[0] === 0,
+    '星环视觉尺寸与位置不变（圆盘半径仍 270）', JSON.stringify(disc));
+  await p.evaluate(() => {
+    window.__lineTo = [];
+    const P = CanvasRenderingContext2D.prototype, o = P.lineTo;
+    P.lineTo = function (x, y, ...a) { window.__lineTo.push([x, y]); return o.call(this, x, y, ...a); };
+  });
+  await p.mouse.move(640, 130);
+  await p.mouse.down();
+  await p.mouse.move(1279, 400, { steps: 6 });
+  await p.mouse.move(1279, 790, { steps: 3 });
+  const reach = await p.evaluate(() => ({
+    maxX: Math.max(...window.__lineTo.map((v) => v[0])),
+    maxY: Math.max(...window.__lineTo.map((v) => v[1])),
+    n: window.__lineTo.length,
+  }));
+  ok(reach.maxX >= 1270 && reach.maxY >= 780,
+    '拖到屏幕边缘时连线端点同步到视口边缘（不再中途截断）', JSON.stringify(reach));
+  const edgePurple = await p.evaluate(() => {
+    const c = document.querySelector('canvas[aria-label*="Heptadecagram"]');
+    const d = c.getContext('2d').getImageData(c.width - 24, 0, 24, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i] > 120 && d[i + 1] < 90 && d[i + 2] > 80) n++;
+    }
+    return n;
+  });
+  ok(edgePurple > 0, '右缘 24px 内确有紫色连线像素（视觉层面未截断）', edgePurple);
+  await p.mouse.up();
+
+  // 6. 底部提示为 Web 自加内容，可开/关且持久化
+  const hintOn = await p.evaluate(() => document.body.innerText.includes('Drag across all 17 stars'));
+  ok(hintOn, '默认显示底部提示（保持既有可见状态）');
+  await p.locator('[data-hint-toggle="true"]').click();
+  await p.waitForTimeout(120);
+  const off = await p.evaluate(() => ({
+    text: document.body.innerText,
+    key: localStorage.getItem('android17.egg.hints'),
+    pressed: document.querySelector('[data-hint-toggle="true"]').getAttribute('aria-pressed'),
+  }));
+  ok(!off.text.includes('Drag across all 17 stars') && off.key === 'off' && off.pressed === 'false',
+    '关提示：底部文字消失 + 本地存储 + aria-pressed 同步');
+  await p.reload({ waitUntil: 'networkidle' });
+  await p.waitForSelector('header');
+  ok(!(await p.evaluate(() => document.body.innerText.includes('Drag across all 17 stars'))),
+    '提示开关偏好刷新后保持');
+  await p.locator('[data-hint-toggle="true"]').click();
+  await p.waitForTimeout(120);
+  ok(await p.evaluate(() => document.body.innerText.includes('Drag across all 17 stars')),
+    '再点开：提示恢复');
+
   ok(external.length === 0, '无任何跨域请求（字体/CDN/遥测全部为 0）', external.slice(0, 2));
   ok(httpFail.length === 0, 'HTTP >=400 共 0', httpFail.slice(0, 2));
   ok(errs.length === 0, 'pageerror 共 0', errs.slice(0, 2));
@@ -172,7 +240,7 @@ async function sample(p, label, ms) {
     frames: { zoom, warp },
     bigArcs: big,
     checks,
-    note: '无 Web Audio / 无 About Phone 模拟器 / 中文仅作用于 UI 标识 / 高 zoom 掉帧已修复',
+    note: '无 Web Audio / 无 About Phone 模拟器 / 中文仅作用于 UI 标识 / 提示开关 / 连线铺满视口 / 高 zoom 掉帧已修复',
   };
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(out, null, 2) + '\n');

@@ -41,3 +41,19 @@ export const Monitor = ({ className }: IconProps) => (
     <path d="M8 21h8M12 17v4" />
   </Svg>
 );
+
+export const Eye = ({ className }: IconProps) => (
+  <Svg className={className}>
+    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" />
+    <circle cx="12" cy="12" r="3" />
+  </Svg>
+);
+
+export const EyeOff = ({ className }: IconProps) => (
+  <Svg className={className}>
+    <path d="M10.6 5.2A10.9 10.9 0 0 1 12 5c6.4 0 10 7 10 7a17.3 17.3 0 0 1-2.3 3.2" />
+    <path d="M6.2 6.2A17.2 17.2 0 0 0 2 12s3.6 7 10 7a10.8 10.8 0 0 0 4.1-.8" />
+    <path d="m3 3 18 18" />
+    <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+  </Svg>
+);

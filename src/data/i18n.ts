@@ -19,6 +19,9 @@ export const UI = {
     dream: 'Dream',
     langButton: '中',
     langTitle: 'Switch interface labels to Chinese',
+    hintToggleTitle: 'Toggle bottom hint text',
+    hintToggleOn: 'Bottom hint text: on',
+    hintToggleOff: 'Bottom hint text: off',
     dreamTitle: 'Launch DreamUniverse ambient screensaver mode',
     // PlatLogoStage
     puzzleAria: 'Android 17 Heptadecagram star puzzle: drag through all 17 stars and back to the first star',
@@ -65,6 +68,9 @@ export const UI = {
     dream: '屏保',
     langButton: 'EN',
     langTitle: '把界面标识切回英文',
+    hintToggleTitle: '切换底部提示文字',
+    hintToggleOn: '底部提示：开',
+    hintToggleOff: '底部提示：关',
     dreamTitle: '进入 DreamUniverse 屏保模式',
     puzzleAria: 'Android 17 十七角星谜题：划过全部 17 颗星并回到第一颗星',
     logoAria: 'Android 17 行星标志。长按进入曲速并启动 Landroid。',
@@ -112,6 +118,24 @@ export function fill(template: string, vars: Record<string, string | number>): s
 }
 
 export const LANG_KEY = 'android17.egg.lang';
+export const HINT_KEY = 'android17.egg.hints';
+
+export function readHints(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    return window.localStorage.getItem(HINT_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+export function writeHints(on: boolean) {
+  try {
+    window.localStorage.setItem(HINT_KEY, on ? 'on' : 'off');
+  } catch {
+    // 隐私模式下 localStorage 可能不可用，切换仍在本次会话内生效。
+  }
+}
 
 export function readLang(): Lang {
   if (typeof window === 'undefined') return 'en';

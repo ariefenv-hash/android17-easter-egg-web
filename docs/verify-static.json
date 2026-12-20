@@ -102,7 +102,7 @@
       "detail": ""
     },
     {
-      "name": "顶栏只留阶段跳转与语言切换",
+      "name": "顶栏只留阶段跳转、提示开关与语言切换",
       "pass": true,
       "detail": ""
     },
@@ -124,7 +124,7 @@
     {
       "name": "en / zh 键集合严格一致",
       "pass": true,
-      "detail": "[42,42]"
+      "detail": "[45,45]"
     },
     {
       "name": "等价近似前提：Star.pos 恒为零点（引力场 world/局部坐标一致）",
@@ -153,6 +153,16 @@
     },
     {
       "name": "HDR 闪白改独立合成层",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "十七星画布铺满视口（连线不再被 600px 舞台裁断）",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "底部提示为可开关的 Web 自加内容",
       "pass": true,
       "detail": ""
     },
@@ -212,6 +222,6 @@
       "detail": ""
     }
   ],
-  "passed": 42,
-  "total": 42
+  "passed": 44,
+  "total": 44
 }

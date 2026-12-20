@@ -79,8 +79,9 @@ ok('静音按钮与音频/手机图标已移除',
 ok('About Phone 三连击模拟器已移除',
   !exists('src/components/AboutPhoneModal.tsx') &&
   !app.includes('showAboutPhone') && !/REQUIRED_TAPS|TAP_WINDOW_MS|Android version/.test(allSrc));
-ok('顶栏只留阶段跳转与语言切换',
-  app.includes('data-lang-toggle="true"') && (app.match(/type="button"/g) || []).length === 5);
+ok('顶栏只留阶段跳转、提示开关与语言切换',
+  app.includes('data-lang-toggle="true"') && app.includes('data-hint-toggle="true"') &&
+  (app.match(/type="button"/g) || []).length === 6);
 
 // ---- 唯一允许的偏离：界面标识中英文切换 -----------------------------------
 ok('中英文字典与切换存在',
@@ -111,6 +112,13 @@ ok('视口裁剪与大圆等价近似就位',
   renderer.includes('BIG_CIRCLE_PX') && renderer.includes('circlePath'));
 ok('warp 进度 15Hz + 静态 SVG 引用', platLogo.includes('lastProgressTs') && platLogo.includes('useMemo'));
 ok('HDR 闪白改独立合成层', platLogo.includes('flashRef') && platLogo.includes('style.opacity = inWarp'));
+ok('十七星画布铺满视口（连线不再被 600px 舞台裁断）',
+  platLogo.includes('viewW = window.innerWidth') &&
+  platLogo.includes('ctx.clearRect(0, 0, viewW, viewH)') &&
+  platLogo.includes('absolute inset-0 w-full h-full block touch-none'));
+ok('底部提示为可开关的 Web 自加内容',
+  platLogo.includes('showHints') && app.includes('data-hint-toggle') &&
+  i18n.includes("HINT_KEY = 'android17.egg.hints'"));
 ok('Spark 视口判定为保守包围盒（不误切跨界尾迹/光环）',
   renderer.includes('Math.min(spark.opos.x, spark.pos.x)') &&
   renderer.includes('Math.max(spark.opos.x, spark.pos.x)') &&

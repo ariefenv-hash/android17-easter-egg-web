@@ -1,8 +1,8 @@
 import { useState, useCallback, useEffect } from 'react';
-import { Sparkles, Compass, Monitor } from './components/Icons';
+import { Sparkles, Compass, Monitor, Eye, EyeOff } from './components/Icons';
 import { PlatLogoStage, PlatLogoPhase } from './components/PlatLogoStage';
 import { LandroidStage } from './components/LandroidStage';
-import { Lang, UI, readLang, writeLang } from './data/i18n';
+import { Lang, UI, readLang, writeLang, readHints, writeHints } from './data/i18n';
 
 type AppStage = 'HEPTADECAGRAM' | 'PLATLOGO' | 'LANDROID';
 
@@ -14,6 +14,7 @@ export default function App() {
   const [platLogoEntry, setPlatLogoEntry] = useState<PlatLogoPhase>('HEPTADECAGRAM');
   const [dreamMode, setDreamMode] = useState(false);
   const [lang, setLang] = useState<Lang>(readLang);
+  const [showHints, setShowHints] = useState<boolean>(readHints);
   const [stageResetKey, setStageResetKey] = useState(0);
 
   const t = UI[lang];
@@ -27,6 +28,13 @@ export default function App() {
       const next: Lang = prev === 'en' ? 'zh' : 'en';
       writeLang(next);
       return next;
+    });
+  }, []);
+
+  const toggleHints = useCallback(() => {
+    setShowHints((prev) => {
+      writeHints(!prev);
+      return !prev;
     });
   }, []);
 
@@ -108,6 +116,19 @@ export default function App() {
 
           <div className="w-px h-5 bg-[#3C3C4F]" aria-hidden="true" />
 
+          {/* 底部提示文字为 Web 自加内容，提供开/关（默认开，不改变既有可见状态） */}
+          <button
+            type="button"
+            data-hint-toggle="true"
+            onClick={toggleHints}
+            title={showHints ? t.hintToggleOn : t.hintToggleOff}
+            aria-label={t.hintToggleTitle}
+            aria-pressed={showHints}
+            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-md font-mono text-xs text-[#A7A7CA] hover:text-white hover:bg-white/5 transition-colors cursor-pointer shrink-0"
+          >
+            {showHints ? <Eye className="w-3.5 h-3.5" aria-hidden="true" /> : <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />}
+          </button>
+
           {/* 唯一一处非原版修改：界面标识的中英文切换（默认 en = 原版全英文） */}
           <button
             type="button"
@@ -135,6 +156,7 @@ export default function App() {
         <PlatLogoStage
           key={`platlogo-${stageResetKey}`}
           lang={lang}
+          showHints={showHints}
           initialPhase={platLogoEntry}
           onPhaseChange={handlePlatLogoPhaseChange}
           onLaunchLandroid={handleLaunchLandroid}

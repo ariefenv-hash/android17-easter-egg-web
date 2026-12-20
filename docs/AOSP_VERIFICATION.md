@@ -87,9 +87,10 @@
 
 ### 5.2 真实的 Web 层扩展（非移植，显式标注）
 
-- `App.tsx` 右上角 5 按钮阶段跳转条、`jumpToStage` / `stageResetKey`；`SEED` 循环按钮、`WARP NEW`。
-- `data/i18n.ts` + `[data-lang-toggle]`：**唯一保留的 Web 层偏离**，界面标识 EN / 中切换；默认 `en` 逐字等于原版全英文，`zh` 只换 UI 标识/提示，正文数据表、星系名、遥测行、物理常量与矢量资产全部不动。
-- `Icons.tsx` 3 个内联 SVG（原 7 个中的音频/手机/关闭图标随对应 Web 层一起删除）。
+- `App.tsx` 右上角 6 按钮阶段跳转条（含底部提示开关）、`jumpToStage` / `stageResetKey`；`SEED` 循环按钮、`WARP NEW`。
+- `data/i18n.ts` + `[data-lang-toggle]`：界面标识 EN / 中切换；默认 `en` 逐字等于原版全英文，`zh` 只换 UI 标识/提示，正文数据表、星系名、遥测行、物理常量与矢量资产全部不动。
+- `PlatLogoStage` 底部提示行（`hintDrag` / `hintLinked` / `hintReturn` / `hintHold` / `warpEngaged` 与 warp 进度条）：**原版没有这层文字**，属 Web 自加；由顶栏 `[data-hint-toggle]` 开/关，默认开（保持既有可见状态），偏好存 `android17.egg.hints`，关掉即回到原版无提示画面。
+- `Icons.tsx` 5 个内联 SVG（原 7 个中的音频/手机/关闭图标随对应 Web 层一起删除；新增 Eye / EyeOff 用于提示开关）。
 - 星点状态层：`#61DD82` 绿起点 / `#E08DE9` 已访问、半径 `max(4.5,size*0.011)` 与 `×1.2/×1.45`（真源 `mDotRadius = 4*mDp`、白点）。
 - `distToSegmentSq` 扫掠命中检测。
 
@@ -137,7 +138,8 @@ CPU profile 显示修复前 `(program)` 占 2998 hits（Canvas 光栅化在渲�
 
 - 删除 `src/audio/soundEngine.ts` 与全部调用/静音按钮/音频图标：AOSP 彩蛋没有这层 Web Audio 合成反馈，听到的 D4 升调、65/48Hz warp 振荡、五音完成音等均非原版声效。
 - 删除 `src/components/AboutPhoneModal.tsx` 与其三连击解锁：本站不是「设置」App，打开即是游戏主体（十七星 → 行星 17 → Landroid），不需要仿手机点版本号。
-- 唯一保留的偏离：`src/data/i18n.ts` 的中英文标识切换。原版全英文，默认 `en` 与原移植稿文案逐字一致（29 项字典值已逐字回比 `dd013b8` 源码）；`zh` 只作用于 UI 标识/提示与 HUD 标签列名，**autopilot 程序化遥测行、Namer 数据表、星系名、物理数值**一律不动。偏好存 `android17.egg.lang`，`document.documentElement.lang` 同步。
+- 两处保留的偏离：① `src/data/i18n.ts` 的中英文标识切换；② 可开关的底部提示行（见 §5.2）。原版全英文，默认 `en` 与原移植稿文案逐字一致（29 项字典值已逐字回比 `dd013b8` 源码）；`zh` 只作用于 UI 标识/提示与 HUD 标签列名，**autopilot 程序化遥测行、Namer 数据表、星系名、物理数值**一律不动。偏好存 `android17.egg.lang`，`document.documentElement.lang` 同步。
+- **忠实性修正**：早期移植把十七星 `Heptadecagram` 的 canvas 缩成 600×600 居中舞台，而真源 `Drawable` 的 `onBoundsChange` 作用于整个 View；手指划到舞台外时 `ctx.lineTo(touchX, touchY)` 被 600px 画布边界裁断，紫线中途截断。现让 canvas 铺满视口、`clearRect` 覆盖全屏，但星环半径仍按 `min(75vmin,600)/2*0.9` 计算，**视觉尺寸与位置零改动**；运行时闸门已断言右缘 24px 内确有紫色连线像素。
 
 ### 7.4 留口
 
@@ -161,6 +163,13 @@ CPU profile 显示修复前 `(program)` 占 2998 hits（Canvas 光栅化在渲�
 
 复核同时确认：本轮 diff 未改动任何真源常量、13 张表、95 条 path、10 张纹理；新增的 `BIG_CIRCLE_PX=4096`、15Hz 节流、切线近似均为 Web 层等价绘制口径，已在 §5.3 / §7.4 显式标注为非 AOSP 常量。
 
-**审查中修正 1 处等价性偏差**：`drawSpark` 初版视口裁剪只判断 `spark.pos` 单点，会误剔除 `opos→pos` 线段跨视口、DOT/RING 半径跨界的火花；改为保守包围盒判定（含 `ringR` 与 `size/zoom` 余量），并补入静态闸门第 42 项。修正后 `lint` 0 错、静态 **42/42**、真 Chrome 运行时 **18/18** 连续三次复跑全绿，高 zoom 近景 `p50=16.7 / p95=16.8 / over50=0`、超大圆计数 0。
+**审查中修正 1 处等价性偏差**：`drawSpark` 初版视口裁剪只判断 `spark.pos` 单点，会误剔除 `opos→pos` 线段跨视口、DOT/RING 半径跨界的火花；改为保守包围盒判定（含 `ringR` 与 `size/zoom` 余量），并补入静态闸门。修正后 `lint` 0 错、静态 **44/44**、真 Chrome 运行时 **26/26** 连续三次复跑全绿，高 zoom 近景 `p50=16.7 / p95=16.8 / over50=0`、超大圆计数 0。
 
-**结论**：真源对齐与移植忠实性无遗留问题，唯一偏离仍是用户指定的中英文标识切换（§7.3）。
+**结论**：真源对齐与移植忠实性无遗留问题。保留的偏离共两处，均为用户明确指定：中英文标识切换与可开关的底部提示行（§7.3 / §5.2）；十七星画布改为铺满视口属回归真源 bounds 的忠实性修正，不是新增偏离。
+
+
+## 9. 提示开关与连线截断（第 20 轮收尾）
+
+- **问题**：`已连 3 / 17 颗星` 一类底部文字并非 AOSP 真源（`Heptadecagram` 只改变点色与紫线，无计数提示），是 Web 自加文案；同时紫线在手指划到 600×600 舞台外时被 canvas 边界裁断。
+- **处理**：提示行改为顶栏按钮开/关（默认开、可持久化到 `android17.egg.hints`），关掉即与原版一致；canvas 铺满视口，星环视觉尺寸不变。
+- **证据**：静态 **44/44**、运行时 **26/26**（新增 8 项覆盖 6 按钮、画布全屏、圆盘半径 270 内外像素、连线端点 ≥1270/≥780、右缘 24px 紫色像素、开关与刷新持久化）；`lint` 0 错、`vite build` 通过。

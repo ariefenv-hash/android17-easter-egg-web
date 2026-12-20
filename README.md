@@ -60,6 +60,6 @@ scripts/verify-runtime.cjs    real-Chrome runtime assertions
 - Vibration is best-effort and device-dependent; no audio is synthesized in the browser.
 - AI Studio template files (`.env.example`, `metadata.json`, `bun.lock`) are excluded; `npm run verify:static` asserts their absence.
 - Web-layer extensions (stage-jump header, seed loop, star state colors) are labeled in `docs/AOSP_VERIFICATION.md` §5.2.
-- The **only** intentional deviation from the all-English original is the EN / 中 interface-label switch (`src/data/i18n.ts`): default `en` reproduces the original strings verbatim; `zh` translates UI labels/hints only. Namer tables, star-system names, telemetry lines, physics constants and SVG assets are untouched.
+- Intentional deviations from the all-English original: the EN / 中 interface-label switch (`src/data/i18n.ts`, default `en` reproduces the original strings verbatim), and the bottom hint line (Web-added, toggleable via the header eye button, pref `android17.egg.hints`, default on). Namer tables, star-system names, telemetry lines, physics constants and SVG assets are untouched.
 - The Settings → About phone → triple-tap unlock simulator has been removed: this port opens directly into the egg itself, not a phone-settings mock.
 - Rendering is viewport-culled with an equivalent tangent approximation for circles far larger than the viewport; see §7 for the frame-time evidence behind the high-zoom / solar-transit / landing stutter fix.

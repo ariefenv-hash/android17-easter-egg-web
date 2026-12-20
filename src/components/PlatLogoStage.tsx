@@ -15,6 +15,8 @@ export type PlatLogoPhase = 'HEPTADECAGRAM' | 'PLATLOGO';
 
 interface PlatLogoStageProps {
   lang: Lang;
+  /** 底部提示文字为 Web 自加内容，由顶栏开关控制；关闭后回到原版无提示状态。 */
+  showHints: boolean;
   initialPhase?: PlatLogoPhase;
   onPhaseChange?: (phase: PlatLogoPhase) => void;
   onLaunchLandroid: () => void;
@@ -38,6 +40,7 @@ function distToSegmentSq(px: number, py: number, ax: number, ay: number, bx: num
 
 export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
   lang,
+  showHints,
   initialPhase = 'HEPTADECAGRAM',
   onPhaseChange,
   onLaunchLandroid,
@@ -396,7 +399,12 @@ export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let size = 0;
+    // 真源 Heptadecagram 的 Drawable bounds 是整个 View，手指划到屏幕边缘时
+    // mDrawingPath 仍可延伸到 bounds 内任意处。早期移植把 canvas 缩成 600×600
+    // 的居中舞台，导致 ctx.lineTo(touchX, touchY) 在画布边界被裁断；这里让
+    // canvas 铺满视口，但星环的视觉尺寸/位置仍按同一基准计算，不改变画面。
+    let viewW = 0;
+    let viewH = 0;
     let cx = 0;
     let cy = 0;
     let ringRadius = 0;
@@ -414,21 +422,20 @@ export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
     let completed = false;
 
     const layout = () => {
-      const minSide = Math.min(window.innerWidth, window.innerHeight);
-      size = Math.min(Math.round(minSide * 0.75), 600);
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      const stageSize = Math.min(Math.round(Math.min(viewW, viewH) * 0.75), 600);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.floor(size * dpr);
-      canvas.height = Math.floor(size * dpr);
-      canvas.style.width = `${size}px`;
-      canvas.style.height = `${size}px`;
+      canvas.width = Math.floor(viewW * dpr);
+      canvas.height = Math.floor(viewH * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      cx = size / 2;
-      cy = size / 2;
-      ringRadius = Math.min(cx, cy) * 0.9;
-      dotRadius = Math.max(4.5, size * 0.011);
-      hitRadius = Math.max(24, size * 0.078);
-      lineWidth = Math.max(4, size * 0.011);
+      cx = viewW / 2;
+      cy = viewH / 2;
+      ringRadius = (stageSize / 2) * 0.9;
+      dotRadius = Math.max(4.5, stageSize * 0.011);
+      hitRadius = Math.max(24, stageSize * 0.078);
+      lineWidth = Math.max(4, stageSize * 0.011);
 
       for (let i = 0; i < MAX_DOTS; i++) {
         const angle = -Math.PI / 2 + (2 * Math.PI * i) / MAX_DOTS;
@@ -461,7 +468,7 @@ export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
     };
 
     const draw = () => {
-      ctx.clearRect(0, 0, size, size);
+      ctx.clearRect(0, 0, viewW, viewH);
 
       // Black cosmic disc behind the 17 stars (matches AOSP mBgPaint drawCircle)
       ctx.beginPath();
@@ -634,13 +641,13 @@ export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
         {/* Stage 1: Heptadecagram 17-Star Constellation */}
         {(phase === 'HEPTADECAGRAM' || heptaFadingOut) && (
           <div
-            className={`absolute flex items-center justify-center transition-opacity duration-500 ${
+            className={`absolute inset-0 flex items-center justify-center transition-opacity duration-500 ${
               heptaFadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
             }`}
           >
             <canvas
               ref={heptaCanvasRef}
-              className="touch-none cursor-crosshair"
+              className="absolute inset-0 w-full h-full block touch-none cursor-crosshair"
               aria-label={t.puzzleAria}
             />
           </div>
@@ -691,8 +698,8 @@ export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
         </div>
       </div>
 
-      {/* Subtle bottom instruction line (zero pills, clean typography) */}
-      <div className="pointer-events-none fixed bottom-6 inset-x-0 z-20 flex flex-col items-center justify-center px-4 text-center">
+      {/* Subtle bottom instruction line (Web-added hint text, toggleable) */}
+      {showHints && <div className="pointer-events-none fixed bottom-6 inset-x-0 z-20 flex flex-col items-center justify-center px-4 text-center">
         {phase === 'HEPTADECAGRAM' ? (
           <p className="font-mono text-xs tracking-wide text-[#A7A7CA] tabular-nums">
             {connectedCount === 0
@@ -716,7 +723,7 @@ export const PlatLogoStage: React.FC<PlatLogoStageProps> = ({
             </div>
           </div>
         )}
-      </div>
+      </div>}
     </div>
   );
 };
